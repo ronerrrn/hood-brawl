@@ -1,0 +1,607 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="UTF-8">
+  <meta http-equiv="Cache-Control" content="no-cache, no-store, must-revalidate">
+  <meta http-equiv="Pragma" content="no-cache">
+  <meta http-equiv="Expires" content="0">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+  <title>Hood Brawl — 3D Мобильный Бравл</title>
+  <link rel="preconnect" href="https://fonts.googleapis.com">
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+  <link href="https://fonts.googleapis.com/css2?family=Comfortaa:wght@700&family=Lilita+One&family=Russo+One&display=swap" rel="stylesheet">
+  <link rel="stylesheet" href="style.css?v=20261205_1">
+  <!-- Three.js (Локальная копия с резервным CDN) -->
+  <script src="three.min.js"></script>
+  <script>
+    if (typeof THREE === 'undefined') {
+      document.write('<script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"><\/script>');
+    }
+  </script>
+</head>
+<body>
+  <div id="game-container">
+    <!-- Всплывающее внутриигровое уведомление (Toast) вместо браузерных alert -->
+    <div id="inGameToast" class="ingame-toast hidden">
+      <span id="toastIcon">⚠️</span>
+      <span id="toastMessage">Сообщение</span>
+    </div>
+
+    <!-- Виньетка урона / яда на экране -->
+    <div id="damageVignette" class="damage-vignette"></div>
+
+    <!-- 3D WebGL контейнер матча создается динамически -->
+
+    <!-- Игровой HUD (во время боя) -->
+    <div id="hud" class="screen-overlay hidden">
+      <div class="hud-top">
+        <div class="hud-top-left">
+          <div class="hud-badge players-left-badge">
+            <span class="icon" id="modeHudIcon">👥</span>
+            <span id="aliveCount">Живых: 10</span>
+          </div>
+          <div class="minimap-wrap" title="Радар района">
+            <canvas id="minimapCanvas" width="112" height="112"></canvas>
+          </div>
+        </div>
+
+        <div id="centerMatchBanner" class="center-match-banner hidden">⚡ РАЗБОРКА!</div>
+
+        <div class="hud-top-right hud-top-actions">
+          <div class="hud-badge gems-badge">
+            <span class="icon" id="hudCubeIcon">⭐</span>
+            <span id="powerCubeCount">0</span>
+          </div>
+          <button id="pauseBtn" class="hud-icon-btn" title="Пауза (ESC)">⏸️</button>
+        </div>
+      </div>
+
+      <!-- Килл-чат -->
+      <div id="killFeed" class="kill-feed"></div>
+
+      <!-- Компактная панель состояния бойца (HP + Патроны + Ульта) -->
+      <div id="hudBottomStatus" class="hud-bottom-status">
+        <div class="hud-status-row">
+          <span class="hud-brawler-tag" id="hudBrawlerName">Колян</span>
+          <span class="hud-hp-num" id="hudHpText">3500 / 3500</span>
+          <span class="hud-kills-num" id="hudKillsText">💀 0</span>
+        </div>
+        <div class="hud-hp-track">
+          <div class="hud-hp-fill" id="hudHpFill" style="width: 100%;"></div>
+        </div>
+        <div class="hud-ammo-row" id="hudAmmoRow">
+          <div class="hud-ammo-slot"><div class="hud-ammo-fill" style="width: 100%;"></div></div>
+          <div class="hud-ammo-slot"><div class="hud-ammo-fill" style="width: 100%;"></div></div>
+          <div class="hud-ammo-slot"><div class="hud-ammo-fill" style="width: 100%;"></div></div>
+        </div>
+      </div>
+
+      <!-- Мобильные экранные контроллеры -->
+      <div id="touchControls">
+        <div id="moveJoystickContainer" class="joystick-zone">
+          <div id="moveJoystickBase" class="joystick-base">
+            <div id="moveJoystickThumb" class="joystick-thumb"></div>
+          </div>
+        </div>
+
+        <div class="actions-zone">
+          <div id="superBtn" class="action-btn super-btn disabled" title="Активировать ульту (клавиша SPACE или E)">
+            <div class="super-fill" id="superFill"></div>
+            <div class="btn-inner">
+              <span class="btn-icon">⚡</span>
+              <span class="btn-label">УЛЬТА</span>
+              <span class="btn-kbd-badge">SPACE / E</span>
+            </div>
+            <div class="super-glow"></div>
+          </div>
+
+          <div id="attackJoystickContainer" class="joystick-zone attack-zone">
+            <div id="attackJoystickBase" class="joystick-base attack-base">
+              <div id="attackJoystickThumb" class="joystick-thumb attack-thumb">💥</div>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- МОДАЛКА ПАУЗЫ ВО ВРЕМЯ БОЯ -->
+    <div id="pauseModal" class="screen-overlay modal-screen hidden">
+      <div class="modal-box pause-modal-box">
+        <div class="modal-header">
+          <h2>⏸️ ПАУЗА</h2>
+          <button id="closePauseBtn" class="close-btn">✖</button>
+        </div>
+        <div class="pause-settings">
+          <div class="settings-row">
+            <span>Звуковые эффекты:</span>
+            <button id="pauseSfxBtn" class="brawl-btn btn-info btn-sm">🔊 ВКЛ</button>
+          </div>
+          <div class="settings-row">
+            <span>Музыка:</span>
+            <button id="pauseMusicBtn" class="brawl-btn btn-info btn-sm">🎵 ВКЛ</button>
+          </div>
+          <div class="settings-row">
+            <span>Громкость:</span>
+            <input type="range" id="pauseVolumeSlider" class="volume-slider" min="0" max="100" value="70">
+          </div>
+        </div>
+        <div class="pause-actions">
+          <button id="resumeMatchBtn" class="brawl-btn btn-primary">▶ ПРОДОЛЖИТЬ</button>
+          <button id="exitMatchBtn" class="brawl-btn btn-danger">🚪 ВЫЙТИ В ЛОББИ</button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ГЛАВНОЕ ЛОББИ ИГРЫ (BRAWL LOBBY) -->
+    <div id="mainMenu" class="screen-overlay lobby-screen">
+      <!-- Декоративные элементы лобби: Неоновый город, прожекторы и фонари -->
+      <div class="menu-decorations">
+        <div class="spotlight-beam beam-left"></div>
+        <div class="spotlight-beam beam-right"></div>
+        <div class="lobby-spotlight"></div>
+
+        <div class="city-skyline-back"></div>
+        <div class="city-skyline-front"></div>
+
+        <div class="neon-sign neon-malina">★ МАЛИНА 24/7 ★</div>
+        <div class="neon-sign neon-brawl">БРАТВА СИТИ</div>
+
+        <div class="street-lamp lamp-left">
+          <div class="lamp-glow"></div>
+          <div class="lamp-light-cone"></div>
+        </div>
+        <div class="street-lamp lamp-right">
+          <div class="lamp-glow"></div>
+          <div class="lamp-light-cone"></div>
+        </div>
+
+        <div class="lobby-sparks-wrap" id="lobbySparks">
+          <div class="spark s-1"></div>
+          <div class="spark s-2"></div>
+          <div class="spark s-3"></div>
+          <div class="spark s-4"></div>
+          <div class="spark s-5"></div>
+          <div class="spark s-6"></div>
+          <div class="spark s-7"></div>
+          <div class="spark s-8"></div>
+        </div>
+      </div>
+
+      <!-- 1. ВЕРХНЯЯ ПАНЕЛЬ ЛОББИ: Профиль и Валюты -->
+      <header class="lobby-top-bar">
+        <div class="profile-widget" id="profileWidgetBtn">
+          <div class="profile-avatar-circle" id="profileAvatarIcon">🧢</div>
+          <div class="profile-details">
+            <div class="profile-name-row">
+              <span class="profile-name" id="playerNameDisplay">Братан #1</span>
+              <span class="profile-lvl-badge" id="playerLvlDisplay">Ур. 12</span>
+            </div>
+            <div class="trophy-road-bar">
+              <span class="trophy-icon">🏆</span>
+              <span class="trophy-text" id="playerTrophiesDisplay">1,250</span>
+              <div class="trophy-progress-fill" id="trophyProgressFill" style="width: 65%;"></div>
+            </div>
+          </div>
+        </div>
+
+        <div class="lobby-currencies">
+          <div class="currency-pill points-pill" title="Очки силы чувачков">
+            <span class="cur-icon">⭐</span>
+            <span class="cur-amount" id="playerStarsDisplay">350</span>
+          </div>
+          <div class="currency-pill coins-pill" title="Монеты / Бабки">
+            <span class="cur-icon">💰</span>
+            <span class="cur-amount" id="playerCoinsDisplay">2,400</span>
+          </div>
+          <div class="currency-pill gems-pill" title="Брюлики / Гемы">
+            <span class="cur-icon">💎</span>
+            <span class="cur-amount" id="playerGemsDisplay">60</span>
+          </div>
+          <button id="settingsBtn" class="lobby-icon-btn" title="Настройки и правила">⚙️</button>
+        </div>
+      </header>
+
+      <!-- 2. БОКОВЫЕ ПАНЕЛИ -->
+      <aside class="lobby-left-panel">
+        <div class="pass-banner-btn" id="brawlPassBtn">
+          <div class="pass-tag">СЕЗОН 1</div>
+          <div class="pass-title">БЛАТНОЙ ПАСС</div>
+          <div class="pass-progress-row">
+            <span class="pass-lvl" id="passTierDisplay">Ур. 4/10</span>
+            <div class="pass-mini-bar">
+              <div class="pass-mini-fill" id="passMiniFill" style="width: 40%;"></div>
+            </div>
+          </div>
+          <div class="pass-claim-badge" id="passClaimNotice">🎁 НАГРАДА!</div>
+        </div>
+
+        <div class="quests-banner-btn" id="questsBtn">
+          <div class="quests-header">
+            <span>📜 ЗАДАНИЯ</span>
+            <span class="quests-count" id="questsCountBadge">3</span>
+          </div>
+          <div class="quest-preview-text" id="questPreviewText">«Победи в разборке»</div>
+          <div class="quest-preview-reward" id="questPreviewReward">+200 💰</div>
+        </div>
+      </aside>
+
+      <aside class="lobby-right-panel">
+        <div class="lobby-action-card chest-card" id="dailyChestBtn">
+          <div class="chest-icon-anim">📦</div>
+          <div class="chest-card-title">ХАБАР ДНЯ</div>
+          <div class="chest-card-sub" id="dailyChestStatus">БЕСПЛАТНО!</div>
+        </div>
+
+        <div class="lobby-action-card leaderboard-card" id="leaderboardBtn">
+          <div class="card-icon">🏆</div>
+          <div class="card-title">ТОП РАЙОНА</div>
+        </div>
+
+        <div class="lobby-action-card club-card" id="clubBtn">
+          <div class="card-icon">👑</div>
+          <div class="card-title">БАНДА</div>
+          <div class="card-status-dot online"></div>
+        </div>
+      </aside>
+
+      <!-- 3. ЦЕНТРАЛЬНАЯ 3D-СЦЕНА: Чувачок на подиуме -->
+      <main class="lobby-stage">
+        <button id="prevBrawlerBtn" class="stage-arrow-btn stage-prev" title="Предыдущий братан">◀</button>
+        <div id="preview3DContainer" class="lobby-3d-viewport"></div>
+        <button id="nextBrawlerBtn" class="stage-arrow-btn stage-next" title="Следующий братан">▶</button>
+        <div id="speechBubble" class="speech-bubble hidden">
+          <span id="speechBubbleText">Всё чисто по понятиям!</span>
+          <div class="bubble-arrow"></div>
+        </div>
+      </main>
+
+      <!-- 4. НИЖНИЙ ЕДИНЫЙ БЛОК УПРАВЛЕНИЯ -->
+      <div class="lobby-bottom-wrapper">
+        <div class="brawler-stage-card">
+          <div class="stage-card-header">
+            <span class="brawler-class-badge" id="previewClass">ШЕСТЁРКА НА ПОДХВАТЕ • СТРЕЛОК</span>
+            <span class="brawler-power-badge" id="previewPowerLevel">СИЛА 3</span>
+          </div>
+          <div class="stage-name-stats-row">
+            <h2 class="brawler-stage-name" id="previewName">Колян Шестёрка</h2>
+            <div class="stage-mini-stats" id="previewMiniStats">
+              <span class="mini-stat-chip">❤️ 4200</span>
+              <span class="mini-stat-chip">💥 1128</span>
+            </div>
+          </div>
+
+          <div class="upgrade-row">
+            <div class="power-progress-bar">
+              <div class="power-progress-fill" id="powerProgressFill" style="width: 75%;"></div>
+              <span class="power-progress-text" id="powerProgressText">150 / 200 ⭐</span>
+            </div>
+            <button id="upgradeBrawlerBtn" class="upgrade-btn">
+              <span>УЛУЧШИТЬ</span>
+              <span class="upgrade-cost" id="upgradeCostDisplay">💰 300</span>
+            </button>
+          </div>
+        </div>
+
+        <div class="lobby-bottom-bar">
+          <div class="mode-select-card" id="modeSelectBtn">
+            <div class="mode-icon-box" id="selectedModeIcon">💀</div>
+            <div class="mode-info">
+              <div class="mode-badge" id="selectedModeBadge">КОРОЛЕВСКАЯ БИТВА</div>
+              <div class="mode-title" id="selectedModeTitle">РАЗБОРКА НА РАЙОНЕ</div>
+              <div class="mode-map" id="selectedModeMap">Карта: Дворовый Тупик</div>
+            </div>
+            <div class="mode-arrow">▼</div>
+          </div>
+
+          <button id="playBtn" class="brawl-btn btn-play-huge btn-pulse">
+            <div class="play-btn-glow"></div>
+            <span class="play-btn-text">В БОЙ!</span>
+            <span class="play-btn-sub" id="playBtnSub">10 ИГРОКОВ</span>
+          </button>
+        </div>
+      </div>
+
+      <!-- 5. НИЖНИЙ НАВИГАЦИОННЫЙ ДОК -->
+      <nav class="bottom-nav-dock">
+        <button class="dock-item" id="navShopBtn">
+          <span class="dock-icon">🛒</span>
+          <span class="dock-label">МАГАЗ</span>
+        </button>
+        <button class="dock-item" id="navBrawlersBtn">
+          <span class="dock-icon">🧢</span>
+          <span class="dock-label">БРАТАНЫ</span>
+        </button>
+        <button class="dock-item active" id="navLobbyBtn">
+          <span class="dock-icon">🏠</span>
+          <span class="dock-label">ЛОББИ</span>
+        </button>
+        <button class="dock-item" id="navPassBtn">
+          <span class="dock-icon">🎁</span>
+          <span class="dock-label">ПАСС</span>
+        </button>
+        <button class="dock-item" id="navRulesBtn">
+          <span class="dock-icon">📜</span>
+          <span class="dock-label">ПОНЯТИЯ</span>
+        </button>
+      </nav>
+    </div>
+
+    <!-- МОДАЛКА: ВЫБОР И КОЛЛЕКЦИЯ БРАТАНЧИКОВ -->
+    <div id="brawlersModal" class="screen-overlay modal-screen hidden">
+      <div class="modal-box brawlers-collection-box">
+        <div class="modal-header">
+          <h2>ТВОИ БРАТАНЧИКИ (<span id="brawlersCountTitle">10</span>)</h2>
+          <button id="closeBrawlersBtn" class="close-btn">✖</button>
+        </div>
+        <div id="brawlerDetailStrip" class="brawler-detail-strip"></div>
+        <div class="brawlers-collection-grid" id="brawlersGrid"></div>
+      </div>
+    </div>
+
+    <!-- МОДАЛКА: БЛАТНОЙ ПАСС -->
+    <div id="passModal" class="screen-overlay modal-screen hidden">
+      <div class="modal-box pass-modal-box">
+        <div class="modal-header">
+          <div class="pass-header-title">
+            <h2>БЛАТНОЙ ПАСС ★ СЕЗОН 1</h2>
+            <p>Побеждай на районе и забирай жирные награды!</p>
+          </div>
+          <button id="closePassBtn" class="close-btn">✖</button>
+        </div>
+        <div class="pass-track" id="passTrackList"></div>
+      </div>
+    </div>
+
+    <!-- МОДАЛКА: МАГАЗИН -->
+    <div id="shopModal" class="screen-overlay modal-screen hidden">
+      <div class="modal-box shop-modal-box">
+        <div class="modal-header">
+          <h2>МАЛИНА ★ МАГАЗИН ХАБАРА</h2>
+          <button id="closeShopBtn" class="close-btn">✖</button>
+        </div>
+        <div class="shop-content">
+          <div class="shop-section-title">ЕЖЕДНЕВНЫЙ ПОДАРОК</div>
+          <div class="shop-item free-item" id="shopDailyChestBtn">
+            <div class="shop-item-badge" id="shopFreeBadge">ХАЛЯВА</div>
+            <div class="shop-item-icon">📦</div>
+            <div class="shop-item-name">Дворовой Сундук</div>
+            <button class="brawl-btn btn-primary btn-sm" id="shopClaimFreeBtn">ЗАБРАТЬ!</button>
+          </div>
+
+          <div class="shop-section-title">СУНДУКИ И ХАБАР</div>
+          <div class="shop-grid">
+            <div class="shop-item" id="buyBigBoxBtn">
+              <div class="shop-item-icon">🎁</div>
+              <div class="shop-item-name">Большой Ящик</div>
+              <div class="shop-item-desc">+200 Бабок, +60 Звёзд</div>
+              <button class="brawl-btn btn-secondary btn-sm">💎 30</button>
+            </div>
+            <div class="shop-item" id="buyMegaBoxBtn">
+              <div class="shop-item-badge hot">ХИТ</div>
+              <div class="shop-item-icon">🧰</div>
+              <div class="shop-item-name">Мега-Ящик</div>
+              <div class="shop-item-desc">+600 Бабок, +180 Звёзд</div>
+              <button class="brawl-btn btn-primary btn-sm">💎 60</button>
+            </div>
+            <div class="shop-item" id="buyCoinsBtn">
+              <div class="shop-item-icon">💰</div>
+              <div class="shop-item-name">Мешок Бабок</div>
+              <div class="shop-item-desc">+1,000 Монет</div>
+              <button class="brawl-btn btn-info btn-sm">💎 20</button>
+            </div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- МОДАЛКА: ДВОРОВЫЕ ЗАДАНИЯ / КВЕСТЫ -->
+    <div id="questsModal" class="screen-overlay modal-screen hidden">
+      <div class="modal-box quests-modal-box">
+        <div class="modal-header">
+          <h2>📜 ДВОРОВЫЕ ЗАДАНИЯ</h2>
+          <button id="closeQuestsBtn" class="close-btn">✖</button>
+        </div>
+        <div class="quests-list" id="questsList"></div>
+        <button id="questsOkBtn" class="brawl-btn btn-primary" style="margin-top: 16px;">В БОЙ ЗА НАГРАДАМИ!</button>
+      </div>
+    </div>
+
+    <!-- МОДАЛКА: ДВОРОВАЯ БАНДА -->
+    <div id="clubModal" class="screen-overlay modal-screen hidden">
+      <div class="modal-box club-modal-box">
+        <div class="modal-header">
+          <h2>👑 ДВОРОВАЯ БАНДА</h2>
+          <button id="closeClubBtn" class="close-btn">✖</button>
+        </div>
+        <div class="club-banner">
+          <div class="club-badge">👑</div>
+          <div class="club-header-info">
+            <h3>Дворовые Авторитеты</h3>
+            <p>Участников: 5 / 30 • Открытая банда</p>
+          </div>
+          <div class="club-trophies-badge" id="clubTotalTrophies">🏆 14,800</div>
+        </div>
+        <div class="club-members-list" id="clubMembersList"></div>
+      </div>
+    </div>
+
+    <!-- МОДАЛКА: ВЫБОР РЕЖИМА БОЯ (ВСЕ 3 РЕЖИМА ИГРАБЕЛЬНЫ!) -->
+    <div id="modeSelectModal" class="screen-overlay modal-screen hidden">
+      <div class="modal-box mode-modal-box">
+        <div class="modal-header">
+          <h2>ВЫБЕРИ РАЗБОРКУ</h2>
+          <button id="closeModeBtn" class="close-btn">✖</button>
+        </div>
+        <div class="modes-grid" id="modesGrid">
+          <div class="mode-item active" data-mode="showdown">
+            <div class="mode-item-badge">АКТИВНО</div>
+            <div class="mode-item-icon">💀</div>
+            <div class="mode-item-title">РАЗБОРКА НА РАЙОНЕ</div>
+            <div class="mode-item-desc">Королевская битва • 10 игроков • Ядовитый туман</div>
+          </div>
+          <div class="mode-item" data-mode="gemgrab">
+            <div class="mode-item-badge new">3 НА 3</div>
+            <div class="mode-item-icon">💎</div>
+            <div class="mode-item-title">ЗАХВАТ МАЛИНЫ</div>
+            <div class="mode-item-desc">3 на 3 • Собери и удержи 10 кристаллов из центра</div>
+          </div>
+          <div class="mode-item" data-mode="blitz">
+            <div class="mode-item-badge hot">БЛИЦ</div>
+            <div class="mode-item-icon">⚡</div>
+            <div class="mode-item-title">УЛИЧНЫЙ БЛИЦ</div>
+            <div class="mode-item-desc">6 бойцов • 90 секунд • Возрождение и ускоренная ульта</div>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- МОДАЛКА: АНИМАЦИЯ ОТКРЫТИЯ СУНДУКА -->
+    <div id="lootOpeningModal" class="screen-overlay modal-screen hidden loot-screen">
+      <div class="loot-unboxing-box">
+        <div class="loot-sunburst"></div>
+        <div class="loot-chest-anim" id="lootChestAnim">📦</div>
+        <h2 class="loot-title" id="lootTitle">ОТКРЫВАЕМ ХАБАР...</h2>
+        <div class="loot-rewards-container hidden" id="lootRewardsContainer"></div>
+        <button id="lootClaimBtn" class="brawl-btn btn-primary hidden" style="margin-top: 24px;">ЗАБРАТЬ ВСЁ!</button>
+      </div>
+    </div>
+
+    <!-- МОДАЛКА: ПРОФИЛЬ ИГРОКА -->
+    <div id="profileModal" class="screen-overlay modal-screen hidden">
+      <div class="modal-box profile-modal-box">
+        <div class="modal-header">
+          <h2>ЛИЧНОЕ ДЕЛО БРАТАНА</h2>
+          <button id="closeProfileBtn" class="close-btn">✖</button>
+        </div>
+        <div class="profile-card-large">
+          <div class="profile-avatar-big" id="profileAvatarBig">🧢</div>
+          <div class="profile-info-block">
+            <div class="profile-rename-row">
+              <input type="text" id="profileNameInput" class="profile-name-input" maxlength="16" value="Братан #1">
+              <button id="saveProfileNameBtn" class="brawl-btn btn-info btn-sm">ОК</button>
+            </div>
+            <div class="profile-title-badge" id="profileRankTitle">Авторитет песочницы</div>
+          </div>
+        </div>
+        <div class="profile-stats-grid">
+          <div class="p-stat-card">
+            <span class="p-stat-val" id="profileStatTrophies">1,250</span>
+            <span class="p-stat-label">🏆 Всего кубков</span>
+          </div>
+          <div class="p-stat-card">
+            <span class="p-stat-val" id="profileStatWins">42</span>
+            <span class="p-stat-label">🥇 Побед на районе</span>
+          </div>
+          <div class="p-stat-card">
+            <span class="p-stat-val" id="profileStatBrawlers">10 / 10</span>
+            <span class="p-stat-label">🧢 Открыто братанов</span>
+          </div>
+          <div class="p-stat-card">
+            <span class="p-stat-val" id="profileStatKills">0</span>
+            <span class="p-stat-label">💥 Повержено</span>
+          </div>
+          <div class="p-stat-card">
+            <span class="p-stat-val" id="profileStatMatches">0</span>
+            <span class="p-stat-label">⚔️ Боёв сыграно</span>
+          </div>
+          <div class="p-stat-card">
+            <span class="p-stat-val" id="profileStatDamage">0</span>
+            <span class="p-stat-label">🔥 Нанесено урона</span>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- МОДАЛКА: ТОП РАЙОНА -->
+    <div id="leaderboardModal" class="screen-overlay modal-screen hidden">
+      <div class="modal-box leader-modal-box">
+        <div class="modal-header">
+          <h2>ТОП ПАЦАНОВ НА РАЙОНЕ</h2>
+          <button id="closeLeaderBtn" class="close-btn">✖</button>
+        </div>
+        <div class="leaderboard-list" id="leaderboardList"></div>
+      </div>
+    </div>
+
+    <!-- МОДАЛКА: ДВОРОВЫЕ ПОНЯТИЯ И НАСТРОЙКИ -->
+    <div id="rulesModal" class="screen-overlay modal-screen hidden">
+      <div class="modal-box rules-box">
+        <div class="modal-header">
+          <h2>3D ПОНЯТИЯ И НАСТРОЙКИ</h2>
+          <button id="closeRulesBtn" class="close-btn">✖</button>
+        </div>
+        <div class="rules-content">
+          <div class="rule-item">
+            <span class="rule-icon">📦</span>
+            <div>
+              <strong>Ломай 3D ящики с хабаром:</strong>
+              Золотые звёздочки увеличивают твой урон и максимальное здоровье!
+            </div>
+          </div>
+          <div class="rule-item">
+            <span class="rule-icon">🌿</span>
+            <div>
+              <strong>Прячься в 3D кустах:</strong>
+              Соперники тебя не видят и не видят твоё имя, пока ты не выстрелишь или они не подойдут вплотную!
+            </div>
+          </div>
+          <div class="rule-item">
+            <span class="rule-icon">💎</span>
+            <div>
+              <strong>3 режима игры:</strong>
+              Королевская битва (10 бойцов), Захват Малины (3 на 3 за кристаллы) и Уличный Блиц (90 сек).
+            </div>
+          </div>
+          <div class="rule-item">
+            <span class="rule-icon">🕹️</span>
+            <div>
+              <strong>Управление:</strong>
+              ПК — <b>W, A, S, D</b> + мышь (удерживай ЛКМ для серии выстрелов), <b>F</b> авто-атака, <b>ПРОБЕЛ / E</b> Ульта, <b>ESC</b> Пауза.
+            </div>
+          </div>
+        </div>
+        <div class="settings-panel-box">
+          <div class="settings-row">
+            <span>Звуковые эффекты (SFX):</span>
+            <button id="soundToggleBtn" class="brawl-btn btn-info btn-sm">🔊 ВКЛ</button>
+          </div>
+          <div class="settings-row">
+            <span>Фоновая музыка:</span>
+            <button id="musicToggleBtn" class="brawl-btn btn-info btn-sm">🎵 ВКЛ</button>
+          </div>
+          <div class="settings-row">
+            <span>Громкость:</span>
+            <input type="range" id="volumeSlider" class="volume-slider" min="0" max="100" value="70">
+          </div>
+        </div>
+        <button id="rulesOkBtn" class="brawl-btn btn-primary" style="margin-top: 12px;">ЯСНО-ПОНЯТНО!</button>
+      </div>
+    </div>
+
+    <!-- ЭКРАН ОКОНЧАНИЯ МАТЧА -->
+    <div id="gameOverModal" class="screen-overlay modal-screen hidden">
+      <div class="modal-box result-box">
+        <div class="result-banner" id="resultBanner">ПОБЕДА!</div>
+        <div class="result-rank" id="resultRank">МЕСТО #1</div>
+        <div class="result-stats" id="resultStats">
+          <div>Повержено соперников: <span id="statKills">0</span></div>
+          <div>Звёзд / Кристаллов собрано: <span id="statStars">0</span></div>
+          <div>Нанесено урона: <span id="statDamage">0</span></div>
+        </div>
+        <div class="result-rewards-row" id="resultRewardsRow">
+          <div class="result-reward-pill">🏆 +10 Кубков</div>
+          <div class="result-reward-pill">💰 +100 Монет</div>
+          <div class="result-reward-pill">🎖️ +50 Пасс</div>
+        </div>
+        <div class="result-quote" id="resultQuote">«Чисто авторитет на районе!»</div>
+        <button id="resultMenuBtn" class="brawl-btn btn-primary btn-pulse">В ЛОББИ</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="audio.js?v=20261205_1"></script>
+  <script src="brawlers.js?v=20261205_1"></script>
+  <script src="game.js?v=20261205_1"></script>
+  <script src="ui.js?v=20261205_1"></script>
+</body>
+</html>

@@ -1,0 +1,18 @@
+{
+  "name": "game1",
+  "version": "1.0.0",
+  "description": "Полностью трехмерная (3D) мобильная экшен-игра в стиле **Brawl Stars** с сочным лобби, сбалансированными классами персонажей, интерактивной 3D-витриной, системой наград и поддержкой управления как с сенсорных экранов, так и с клавиатуры и мыши на ПК.",
+  "main": "audio.js",
+  "scripts": {
+    "test": "echo \"Error: no test specified\" && exit 1"
+  },
+  "keywords": [],
+  "author": "",
+  "license": "ISC",
+  "type": "commonjs",
+  "dependencies": {
+    "@capacitor/android": "^9.1.0",
+    "@capacitor/cli": "^9.1.0",
+    "@capacitor/core": "^9.1.0"
+  }
+}

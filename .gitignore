@@ -1,0 +1,5 @@
+node_modules/
+.gradle/
+*.log
+.DS_Store
+Thumbs.db
