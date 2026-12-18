@@ -1,10 +1,12 @@
 {
   "name": "game1",
-  "version": "1.0.0",
-  "description": "Полностью трехмерная (3D) мобильная экшен-игра в стиле **Brawl Stars** с сочным лобби, сбалансированными классами персонажей, интерактивной 3D-витриной, системой наград и поддержкой управления как с сенсорных экранов, так и с клавиатуры и мыши на ПК.",
-  "main": "audio.js",
+  "version": "2.0.0",
+  "description": "Полностью трехмерная (3D) экшен-игра в стиле Brawl Stars на TypeScript + Vite + Three.js с Toon-рендером, сочным лобби, 10 бойцами, системой наград и поддержкой ПК, мобильного сенсора и Android.",
   "scripts": {
-    "dev": "node scripts/dev-server.js",
+    "dev": "vite",
+    "build": "vite build",
+    "preview": "vite preview",
+    "typecheck": "tsc --noEmit",
     "sim": "node scripts/sim-balance.js",
     "build:android": "node scripts/build-android.js",
     "test": "node scripts/sim-balance.js"
@@ -16,6 +18,15 @@
   "dependencies": {
     "@capacitor/android": "^9.1.0",
     "@capacitor/cli": "^9.1.0",
-    "@capacitor/core": "^9.1.0"
+    "@capacitor/core": "^9.1.0",
+    "@fontsource/comfortaa": "^5.3.1",
+    "@fontsource/lilita-one": "^5.3.1",
+    "@fontsource/russo-one": "^5.3.1",
+    "three": "^0.187.0"
+  },
+  "devDependencies": {
+    "@types/three": "^0.187.0",
+    "typescript": "^7.1.2",
+    "vite": "^8.4.4"
   }
 }

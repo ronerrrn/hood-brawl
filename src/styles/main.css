@@ -90,9 +90,7 @@ body, html {
 ========================================================= */
 .lobby-screen {
   background:
-    radial-gradient(circle at 50% 44%, rgba(56, 189, 248, 0.34) 0%, rgba(14, 116, 144, 0.18) 32%, transparent 62%),
-    radial-gradient(ellipse at 50% 100%, rgba(236, 72, 153, 0.16) 0%, transparent 55%),
-    linear-gradient(180deg, #070d1d 0%, #0d2142 42%, #0b2f5c 72%, #060b16 100%);
+    radial-gradient(circle at 50% 46%, transparent 32%, rgba(7, 13, 29, 0.54) 100%);
   position: relative;
   overflow: hidden;
   display: flex;

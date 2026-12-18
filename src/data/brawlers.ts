@@ -1,10 +1,175 @@
-// Единый источник правды: характеристики 10 бойцов, ульты, пассивки и скины
-// Работает и в браузере (глобальные константы/функции), и в Node.js (CommonJS).
+export type BrawlerId =
+  | 'kolyan'
+  | 'mishanya'
+  | 'senya'
+  | 'don'
+  | 'vasya'
+  | 'zurab'
+  | 'lyuska'
+  | 'fedya'
+  | 'zhora'
+  | 'arkasha';
 
-const MAX_BRAWLER_LEVEL = 11;
-const STAR_POWER_UNLOCK_LEVEL = 7;
+export type AttackType =
+  | 'single'
+  | 'shotgun'
+  | 'triple'
+  | 'rocket'
+  | 'steam'
+  | 'cleave'
+  | 'ricochet'
+  | 'poison'
+  | 'lob'
+  | 'chain';
 
-const BRAWLERS = {
+export type SkinCostType = 'free' | 'coins' | 'gems';
+
+export interface BrawlerSkin {
+  readonly id: string;
+  readonly name: string;
+  readonly costType: SkinCostType;
+  readonly cost: number;
+  readonly preview: string;
+  readonly body: number;
+  readonly hat: number;
+  readonly accent: number;
+  readonly shoe: number;
+  readonly glow?: number;
+}
+
+export interface StarPowerConfig {
+  readonly name: string;
+  readonly icon: string;
+  readonly desc: string;
+  readonly speedMult?: number;
+  readonly longRangeThreshold?: number;
+  readonly longRangeDamageMult?: number;
+  readonly hpThreshold?: number;
+  readonly damageTakenMult?: number;
+  readonly killHeal?: number;
+  readonly killSpeedBoostDuration?: number;
+  readonly reloadMult?: number;
+  readonly hitHeal?: number;
+  readonly knockbackForce?: number;
+  readonly knockbackForceWithSP?: number;
+  readonly allyHeal?: number;
+  readonly poisonSlowDuration?: number;
+  readonly chargeMult?: number;
+  readonly slowDuration?: number;
+}
+
+export interface SuperStats {
+  readonly bullets?: number;
+  readonly spread?: number;
+  readonly damage?: number;
+  readonly speed?: number;
+  readonly speedWithSP?: number;
+  readonly range?: number;
+  readonly radius?: number;
+  readonly dashDuration?: number;
+  readonly dashSpeed?: number;
+  readonly dashDamage?: number;
+  readonly stealthDuration?: number;
+  readonly speedMult?: number;
+  readonly ambushDamageMult?: number;
+  readonly rockets?: number;
+  readonly blastRadius?: number;
+  readonly blastRadiusWithSP?: number;
+  readonly blastDamageMultWithSP?: number;
+  readonly jets?: number;
+  readonly auraDuration?: number;
+  readonly auraDurationWithSP?: number;
+  readonly auraSpeedMult?: number;
+  readonly fissureLength?: number;
+  readonly fissureWidth?: number;
+  readonly stunDuration?: number;
+  readonly blades?: number;
+  readonly bounces?: number;
+  readonly bounceDamageMult?: number;
+  readonly bounceDamageMultWithSP?: number;
+  readonly bounceSpeedMultWithSP?: number;
+  readonly poisonTicks?: number;
+  readonly poisonTickDamage?: number;
+  readonly zoneRadius?: number;
+  readonly zoneDuration?: number;
+  readonly traps?: number;
+  readonly trapsWithSP?: number;
+  readonly trapDamage?: number;
+  readonly speedBoostDurationWithSP?: number;
+  readonly empRadius?: number;
+  readonly empDamage?: number;
+  readonly silenceDuration?: number;
+  readonly chainJumps?: number;
+  readonly chainJumpsWithSP?: number;
+  readonly chainDamages?: readonly number[];
+  readonly chainRadii?: readonly number[];
+}
+
+export interface BrawlerConfig {
+  readonly id: BrawlerId;
+  readonly name: string;
+  readonly title: string;
+  readonly role: string;
+  readonly rarity: string;
+  readonly rarityColor: string;
+  readonly avatarEmoji: string;
+  readonly desc: string;
+  readonly quote: string;
+  readonly quotes: readonly string[];
+  readonly color: number;
+  readonly speed: number;
+  readonly maxHp: number;
+  readonly damage: number;
+  readonly bulletSpeed: number;
+  readonly bulletRange: number;
+  readonly bulletRadius: number;
+  readonly reloadTime: number;
+  readonly maxAmmo: number;
+  readonly superRequirement: number;
+  readonly attackType: AttackType;
+  readonly attackName: string;
+  readonly burstCount: number;
+  readonly superName: string;
+  readonly superDesc: string;
+  readonly superStats: SuperStats;
+  readonly starPower: StarPowerConfig;
+  readonly skins: readonly BrawlerSkin[];
+}
+
+export interface BrawlerComputedStats {
+  readonly hp: number;
+  readonly damage: number;
+  readonly burstDamage: number;
+  readonly burstCount: number;
+  readonly mult: number;
+  readonly speed: number;
+  readonly bulletRange: number;
+  readonly reloadTime: number;
+  readonly level: number;
+  readonly maxLevel: number;
+  readonly isMaxLevel: boolean;
+  readonly hasStarPower: boolean;
+  readonly upgradeCoins: number;
+  readonly upgradeStars: number;
+}
+
+export const MAX_BRAWLER_LEVEL = 11;
+export const STAR_POWER_UNLOCK_LEVEL = 7;
+
+export const BRAWLER_IDS: readonly BrawlerId[] = [
+  'kolyan',
+  'mishanya',
+  'senya',
+  'don',
+  'vasya',
+  'zurab',
+  'lyuska',
+  'fedya',
+  'zhora',
+  'arkasha'
+];
+
+export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
   kolyan: {
     id: 'kolyan',
     name: 'Колян Шестёрка',
@@ -79,7 +244,7 @@ const BRAWLERS = {
     color: 0xf97316,
     speed: 13.2,
     maxHp: 5850,
-    damage: 340, // 5 дробинок = 1700 урона в упор
+    damage: 340,
     bulletSpeed: 30,
     bulletRange: 20,
     bulletRadius: 0.28,
@@ -130,7 +295,7 @@ const BRAWLERS = {
     color: 0xa855f7,
     speed: 14.3,
     maxHp: 3750,
-    damage: 620, // 3 монетки = 1860 урона
+    damage: 620,
     bulletSpeed: 42,
     bulletRange: 25,
     bulletRadius: 0.32,
@@ -233,7 +398,7 @@ const BRAWLERS = {
     color: 0x06b6d4,
     speed: 12.9,
     maxHp: 4850,
-    damage: 260, // 5 струй = 1300 суммарно
+    damage: 260,
     bulletSpeed: 32,
     bulletRange: 21,
     bulletRadius: 0.55,
@@ -394,7 +559,7 @@ const BRAWLERS = {
     color: 0x10b981,
     speed: 12.5,
     maxHp: 4100,
-    damage: 780, // + 3 тика яда по 160 = 1260 суммарно
+    damage: 780,
     bulletSpeed: 38,
     bulletRange: 30,
     bulletRadius: 0.4,
@@ -496,7 +661,7 @@ const BRAWLERS = {
     color: 0x6366f1,
     speed: 12.3,
     maxHp: 3800,
-    damage: 880, // Цепь: 880 -> 700 -> 500
+    damage: 880,
     bulletSpeed: 40,
     bulletRange: 29,
     bulletRadius: 0.45,
@@ -532,28 +697,40 @@ const BRAWLERS = {
   }
 };
 
-function getBrawlerSkin(brawlerId, skinId = 'default') {
-  const b = BRAWLERS[brawlerId];
-  if (!b || !Array.isArray(b.skins) || b.skins.length === 0) {
-    return { id: 'default', name: 'Классик', costType: 'free', cost: 0, body: (b && b.color) || 0x38bdf8, hat: 0x1e293b, accent: 0xffffff, shoe: 0xffffff };
-  }
-  return b.skins.find(s => s.id === skinId) || b.skins[0];
+export function isBrawlerId(value: string): value is BrawlerId {
+  return value in BRAWLERS;
 }
 
-// Расчет характеристик с учетом уровня силы
-function getBrawlerStatsAtLevel(brawlerId, level = 1) {
+export function getBrawlerSkin(brawlerId: BrawlerId, skinId = 'default'): BrawlerSkin {
+  const b = BRAWLERS[brawlerId];
+  if (!b || b.skins.length === 0) {
+    return {
+      id: 'default',
+      name: 'Классик',
+      costType: 'free',
+      cost: 0,
+      preview: '#38bdf8',
+      body: b?.color ?? 0x38bdf8,
+      hat: 0x1e293b,
+      accent: 0xffffff,
+      shoe: 0xffffff
+    };
+  }
+  return b.skins.find((s) => s.id === skinId) ?? b.skins[0];
+}
+
+export function getBrawlerStatsAtLevel(brawlerId: BrawlerId, level = 1): BrawlerComputedStats {
   const base = BRAWLERS[brawlerId];
-  if (!base) return null;
   const clampedLvl = Math.max(1, Math.min(MAX_BRAWLER_LEVEL, level));
-  const mult = 1 + (clampedLvl - 1) * 0.1; // +10% за уровень
+  const mult = 1 + (clampedLvl - 1) * 0.1;
   const damage = Math.round(base.damage * mult);
   const burstCount = base.burstCount || 1;
   return {
     hp: Math.round(base.maxHp * mult),
-    damage: damage,
+    damage,
     burstDamage: damage * burstCount,
-    burstCount: burstCount,
-    mult: mult,
+    burstCount,
+    mult,
     speed: base.speed,
     bulletRange: base.bulletRange,
     reloadTime: base.reloadTime,
@@ -563,15 +740,5 @@ function getBrawlerStatsAtLevel(brawlerId, level = 1) {
     hasStarPower: clampedLvl >= STAR_POWER_UNLOCK_LEVEL,
     upgradeCoins: clampedLvl * 150,
     upgradeStars: clampedLvl * 30
-  };
-}
-
-if (typeof module !== 'undefined' && module.exports) {
-  module.exports = {
-    MAX_BRAWLER_LEVEL,
-    STAR_POWER_UNLOCK_LEVEL,
-    BRAWLERS,
-    getBrawlerSkin,
-    getBrawlerStatsAtLevel
   };
 }

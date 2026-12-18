@@ -1,28 +1,29 @@
-// Кроссплатформенная сборка Android APK через Capacitor (аналог build_apk.bat)
+// Кроссплатформенная сборка Android APK через Capacitor (собирает Vite dist/ и копирует в www/)
+// Поддерживает флаг --copy-only (пропускает Capacitor sync и Gradle APK-сборку).
 const fs = require('fs');
 const path = require('path');
 const { execSync } = require('child_process');
 
 const ROOT = path.resolve(__dirname, '..');
+const DIST_DIR = path.join(ROOT, 'dist');
 const WWW_DIR = path.join(ROOT, 'www');
 const ANDROID_DIR = path.join(ROOT, 'android');
+const copyOnly = process.argv.includes('--copy-only');
 
-const WEB_FILES = [
-  'index.html',
-  'style.css',
-  'game.js',
-  'ui.js',
-  'brawlers.config.js',
-  'brawlers.js',
-  'audio.js',
-  'three.min.js'
-];
+console.log('Building Vite bundle (dist/)...');
+execSync('npm run build', { cwd: ROOT, stdio: 'inherit' });
 
-if (!fs.existsSync(WWW_DIR)) fs.mkdirSync(WWW_DIR, { recursive: true });
+if (!fs.existsSync(DIST_DIR)) {
+  throw new Error('Vite build failed: dist/ directory was not generated.');
+}
 
-console.log('Copying web files to www/...');
-for (const file of WEB_FILES) {
-  fs.copyFileSync(path.join(ROOT, file), path.join(WWW_DIR, file));
+console.log('Refreshing www/ from dist/...');
+fs.rmSync(WWW_DIR, { recursive: true, force: true });
+fs.cpSync(DIST_DIR, WWW_DIR, { recursive: true });
+
+if (copyOnly) {
+  console.log('Done (--copy-only)! www/ updated from dist/.');
+  process.exit(0);
 }
 
 const env = { ...process.env };
