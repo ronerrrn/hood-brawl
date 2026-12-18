@@ -476,10 +476,20 @@ export class Fighter {
 
   updateBillboard(force = false, isLowQ = false): void {
     let statusIcon = '';
-    if (this.stunTimer > 0) statusIcon = ' 💫 СТАН';
-    else if (this.silenceTimer > 0) statusIcon = ' 🔇 ГЛУШИЛКА';
-    else if (this.rootTimer > 0) statusIcon = ' 🪤 КАПКАН';
-    else if (this.poisonTicks > 0) statusIcon = ' ☠️ ЯД';
+    let statusColor = '#FFC933';
+    if (this.stunTimer > 0) {
+      statusIcon = 'СТАН';
+      statusColor = '#FFC933';
+    } else if (this.silenceTimer > 0) {
+      statusIcon = 'ЭМИ';
+      statusColor = '#A66BFF';
+    } else if (this.rootTimer > 0) {
+      statusIcon = 'КАПКАН';
+      statusColor = '#FF9F1C';
+    } else if (this.poisonTicks > 0) {
+      statusIcon = 'ЯД';
+      statusColor = '#2CE67A';
+    }
 
     const isGemMode = this.mode === 'gemgrab';
     const stars = isGemMode ? this.carriedGems : this.powerCubes;
@@ -526,14 +536,16 @@ export class Fighter {
     const ctx = this.bbCtx;
     ctx.clearRect(0, 0, 512, 256);
 
-    ctx.font = '900 26px "Russo One", sans-serif';
+    ctx.font = '900 25px "Russo One", sans-serif';
     ctx.textAlign = 'center';
     ctx.textBaseline = 'middle';
     ctx.fillStyle = '#ffffff';
-    ctx.strokeStyle = '#020617';
+    ctx.strokeStyle = '#0B1224';
     ctx.lineWidth = 6;
-    ctx.strokeText(`${this.name}${statusIcon}`, 256, 26);
-    ctx.fillText(`${this.name}${statusIcon}`, 256, 26);
+    const displayName = statusIcon ? `${this.name} • ${statusIcon}` : this.name;
+    ctx.strokeText(displayName, 256, 26);
+    ctx.fillStyle = statusIcon ? statusColor : '#ffffff';
+    ctx.fillText(displayName, 256, 26);
 
     // Star / Gem badge pill
     const badgeW = 200;

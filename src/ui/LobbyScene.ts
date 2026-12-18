@@ -2,15 +2,9 @@ import * as THREE from 'three';
 import type { ISceneController, SceneEnterPayload } from '../core/Engine';
 import type { QualityProfile } from '../core/QualityManager';
 import { BRAWLERS, getBrawlerSkin, type BrawlerId } from '../data';
-import {
-  BrawlerAnimator,
-  buildBrawlerVisual,
-  createLobbyPodium,
-  updatePodiumAccentColor,
-  type HumanoidRig
-} from '../characters';
+import { BrawlerAnimator, buildBrawlerVisual, type HumanoidRig } from '../characters';
+import { LobbyDiorama } from '../arenas/LobbyDiorama';
 import { LightingRig } from '../rendering/LightingRig';
-import { TextureFactory } from '../rendering/TextureFactory';
 import {
   disposeObject3D,
   setObjectContactShadowsVisible,
@@ -20,6 +14,8 @@ import {
 
 /**
  * 3D Lobby showcase scene rendered inside the shared Engine WebGLRenderer.
+ * Features the golden-sunset courtyard LobbyDiorama, inertia drag spinning,
+ * tap reactions, skin-swap energy flash, and smooth camera rush transition into battle.
  */
 export class LobbyScene implements ISceneController {
   readonly mode = 'lobby' as const;
@@ -27,10 +23,7 @@ export class LobbyScene implements ISceneController {
   readonly camera: THREE.PerspectiveCamera;
 
   private readonly lightingRig: LightingRig;
-  private readonly podium: THREE.Group;
-  private readonly particles: THREE.Points;
-  private readonly floorRing: THREE.Mesh;
-  private readonly spotBeam: THREE.Mesh;
+  private readonly diorama: LobbyDiorama;
 
   private brawlerRig: HumanoidRig | null = null;
   private brawlerAnimator: BrawlerAnimator | null = null;
@@ -39,86 +32,80 @@ export class LobbyScene implements ISceneController {
   private currentProfile: QualityProfile | null = null;
 
   private rotationY = 0.25;
+  private angularVelocity = 0;
   private popScale = 1.0;
   private isDragging = false;
 
+  // Base responsive camera pose + smooth battle transition state
+  private readonly baseCamPos = new THREE.Vector3(0, 3.15, 11.4);
+  private readonly baseLookAt = new THREE.Vector3(0, 1.05, 0);
+  private readonly baseFov = 35;
+
+  private battleTransitionActive = false;
+  private battleTransitionProgress = 0;
+  private battleTransitionDuration = 0.42;
+  private battleTransitionCallback: (() => void) | null = null;
+
   constructor() {
     this.scene = new THREE.Scene();
-    this.scene.background = new THREE.Color(0x091328);
-    this.scene.fog = new THREE.FogExp2(0x091328, 0.018);
+    this.scene.background = new THREE.Color(0x1a1e42);
+    this.scene.fog = new THREE.FogExp2(0x282147, 0.017);
 
-    this.camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
-    this.camera.position.set(0, 3.35, 11.8);
-    this.camera.lookAt(0, 0.85, 0);
+    this.camera = new THREE.PerspectiveCamera(this.baseFov, 1, 0.1, 140);
+    this.camera.position.copy(this.baseCamPos);
+    this.camera.lookAt(this.baseLookAt);
 
     this.lightingRig = new LightingRig(this.scene, 'lobby');
-    this.podium = createLobbyPodium(0x38bdf8);
-    this.scene.add(this.podium);
+    // Warm golden-sunset lobby lighting tuning
+    this.lightingRig.hemiLight.color.setHex(0xffcb8c);
+    this.lightingRig.hemiLight.groundColor.setHex(0x232048);
+    this.lightingRig.hemiLight.intensity = 0.72;
+    this.lightingRig.sunLight.color.setHex(0xffe1b0);
+    this.lightingRig.sunLight.intensity = 1.42;
+    this.lightingRig.keyColor.setHex(0xffe6bd);
+    this.lightingRig.shadowTint.setHex(0x362f6b);
+    this.lightingRig.rimColor.setHex(0xffa964);
 
-    // Subtle additive spotlight cone above podium
-    const spotBeamMat = new THREE.MeshBasicMaterial({
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.065,
-      blending: THREE.AdditiveBlending,
-      side: THREE.DoubleSide,
-      depthWrite: false
-    });
-    this.spotBeam = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 3.6, 8.2, 24, 1, true), spotBeamMat);
-    this.spotBeam.position.set(0, 3.5, 0);
-    this.scene.add(this.spotBeam);
-
-    // Floor glow ring
-    const floorMat = new THREE.MeshBasicMaterial({
-      map: TextureFactory.createGlowTexture(),
-      color: 0x38bdf8,
-      transparent: true,
-      opacity: 0.45,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending
-    });
-    this.floorRing = new THREE.Mesh(new THREE.PlaneGeometry(11, 11), floorMat);
-    this.floorRing.rotation.x = -Math.PI * 0.5;
-    this.floorRing.position.y = -0.47;
-    this.scene.add(this.floorRing);
-
-    // Floating sparks around podium
-    const pCount = 42;
-    const pGeo = new THREE.BufferGeometry();
-    const pPos = new Float32Array(pCount * 3);
-    for (let i = 0; i < pCount; i++) {
-      const ang = Math.random() * Math.PI * 2;
-      const rad = 1.6 + Math.random() * 2.2;
-      pPos[i * 3] = Math.cos(ang) * rad;
-      pPos[i * 3 + 1] = Math.random() * 4.2;
-      pPos[i * 3 + 2] = Math.sin(ang) * rad;
-    }
-    pGeo.setAttribute('position', new THREE.BufferAttribute(pPos, 3));
-    const pMat = new THREE.PointsMaterial({
-      color: 0x38bdf8,
-      size: 0.24,
-      map: TextureFactory.createGlowTexture(),
-      transparent: true,
-      opacity: 0.85,
-      depthWrite: false,
-      blending: THREE.AdditiveBlending
-    });
-    this.particles = new THREE.Points(pGeo, pMat);
-    this.scene.add(this.particles);
+    this.diorama = new LobbyDiorama(0x2bd2ff);
+    this.scene.add(this.diorama.root);
 
     this.setBrawler('kolyan', 'default', false);
   }
 
   setDragging(dragging: boolean): void {
     this.isDragging = dragging;
+    if (dragging) {
+      this.angularVelocity = 0;
+    }
   }
 
   rotateBy(deltaY: number): void {
     this.rotationY += deltaY;
+    // Track velocity for juicy flick inertia after finger/mouse release
+    this.angularVelocity = THREE.MathUtils.clamp(deltaY * 46, -14, 14);
   }
 
   triggerJump(flash = true): void {
     this.brawlerAnimator?.triggerLobbyReact(flash);
+  }
+
+  /**
+   * Plays a smooth camera zoom-in & hero flourish before transitioning into battle.
+   */
+  playBattleTransition(onComplete: () => void): void {
+    if (this.battleTransitionActive) return;
+    this.battleTransitionActive = true;
+    this.battleTransitionProgress = 0;
+    this.battleTransitionCallback = onComplete;
+    this.angularVelocity = 0;
+    this.brawlerAnimator?.triggerSuper();
+    const cfg = BRAWLERS[this.currentBrawlerId];
+    const skin = getBrawlerSkin(this.currentBrawlerId, this.currentSkinId);
+    this.diorama.triggerSwapFlash(skin.glow ?? skin.body ?? cfg.color);
+  }
+
+  isTransitioningToBattle(): boolean {
+    return this.battleTransitionActive;
   }
 
   setBrawler(brawlerId: BrawlerId, skinId: string, popAnim = true): void {
@@ -128,13 +115,11 @@ export class LobbyScene implements ISceneController {
 
     const config = BRAWLERS[brawlerId];
     const skin = getBrawlerSkin(brawlerId, skinId);
-    const accent = skin.body || config.color;
+    const accent = skin.glow ?? skin.body ?? config.color;
 
-    updatePodiumAccentColor(this.podium, accent);
+    this.diorama.setAccentColor(accent);
     this.lightingRig.setAccentColor(accent);
-    (this.spotBeam.material as THREE.MeshBasicMaterial).color.setHex(accent);
-    (this.floorRing.material as THREE.MeshBasicMaterial).color.setHex(accent);
-    (this.particles.material as THREE.PointsMaterial).color.setHex(accent);
+    this.lightingRig.rimColor.setHex(accent);
 
     if (!changed) return;
 
@@ -164,12 +149,23 @@ export class LobbyScene implements ISceneController {
     }
 
     if (popAnim) {
-      this.rotationY = 0.25;
-      this.popScale = 0.65;
+      this.rotationY = 0.22;
+      this.angularVelocity = 0;
+      this.popScale = 0.62;
+      this.brawlerAnimator.triggerLobbyReact(true);
+      this.diorama.triggerSwapFlash(accent);
     }
   }
 
   onEnter(payload?: SceneEnterPayload): void {
+    this.battleTransitionActive = false;
+    this.battleTransitionProgress = 0;
+    this.battleTransitionCallback = null;
+    this.camera.fov = this.baseFov;
+    this.camera.position.copy(this.baseCamPos);
+    this.camera.lookAt(this.baseLookAt);
+    this.camera.updateProjectionMatrix();
+
     const brawlerId = payload?.brawlerId as BrawlerId | undefined;
     const skinId = (payload?.skinId as string | undefined) ?? 'default';
     if (brawlerId && BRAWLERS[brawlerId]) {
@@ -179,20 +175,31 @@ export class LobbyScene implements ISceneController {
 
   onExit(): void {
     this.isDragging = false;
+    this.battleTransitionActive = false;
+    this.battleTransitionCallback = null;
   }
 
   onResize(width: number, height: number): void {
     const asp = width / Math.max(1, height);
     this.camera.aspect = asp;
-    if (asp < 0.85) {
-      this.camera.position.set(0, 3.6, 15.8);
-      this.camera.lookAt(0, 0.5, 0);
+    if (asp < 0.78) {
+      // Portrait mobile: pull back slightly & elevate lookAt so hero sits cleanly between top bar & bottom cards
+      this.baseCamPos.set(0, 3.45, 14.8);
+      this.baseLookAt.set(0, 0.72, 0);
     } else if (height < 520) {
-      this.camera.position.set(0, 3.25, 13.8);
-      this.camera.lookAt(0, 0.1, 0);
+      // Landscape mobile: compact height framing
+      this.baseCamPos.set(0, 2.95, 12.6);
+      this.baseLookAt.set(0, 0.52, 0);
     } else {
-      this.camera.position.set(0, 3.35, 11.8);
-      this.camera.lookAt(0, 0.85, 0);
+      // Desktop / tablet
+      this.baseCamPos.set(0, 3.15, 11.4);
+      this.baseLookAt.set(0, 1.0, 0);
+    }
+
+    if (!this.battleTransitionActive) {
+      this.camera.fov = this.baseFov;
+      this.camera.position.copy(this.baseCamPos);
+      this.camera.lookAt(this.baseLookAt);
     }
     this.camera.updateProjectionMatrix();
   }
@@ -200,44 +207,64 @@ export class LobbyScene implements ISceneController {
   onQualityChange(profile: QualityProfile): void {
     this.currentProfile = profile;
     this.lightingRig.applyQuality(profile);
-    this.particles.visible = profile.preset !== 'low';
+    this.diorama.applyQuality(profile);
     setObjectOutlinesVisible(this.scene, profile.outlines);
     setObjectContactShadowsVisible(this.scene, profile.contactShadows);
   }
 
   update(dt: number, elapsed: number): void {
-    if (!this.isDragging) {
-      this.rotationY += dt * 0.42;
+    if (!this.isDragging && !this.battleTransitionActive) {
+      if (Math.abs(this.angularVelocity) > 0.04) {
+        this.rotationY += this.angularVelocity * dt;
+        this.angularVelocity *= Math.exp(-4.6 * dt);
+      } else {
+        this.angularVelocity = 0;
+        this.rotationY += dt * 0.32;
+      }
     }
 
     if (this.popScale < 1.0) {
-      this.popScale = Math.min(1.0, this.popScale + dt * 3.8);
+      this.popScale = Math.min(1.0, this.popScale + dt * 4.2);
     }
 
     if (this.brawlerRig && this.brawlerAnimator) {
-      this.brawlerRig.root.scale.setScalar(this.popScale);
+      const overshoot = this.popScale < 1.0 ? Math.sin(this.popScale * Math.PI) * 0.08 : 0;
+      this.brawlerRig.root.scale.setScalar(this.popScale + overshoot);
       this.brawlerRig.root.rotation.y = this.rotationY;
       this.brawlerAnimator.update(dt, elapsed, { isLobby: true });
     }
 
-    const holoRing = this.podium.getObjectByName('podiumHoloRing');
-    if (holoRing) {
-      holoRing.rotation.y = -elapsed * 0.8;
-    }
-    const aura = this.podium.getObjectByName('podiumAura') as THREE.Mesh | undefined;
-    if (aura && aura.material instanceof THREE.MeshBasicMaterial) {
-      aura.material.opacity = 0.1 + Math.sin(elapsed * 4.0) * 0.04;
+    // Subtle living camera breathing or dramatic zoom into battle
+    if (this.battleTransitionActive) {
+      this.battleTransitionProgress = Math.min(
+        1,
+        this.battleTransitionProgress + dt / this.battleTransitionDuration
+      );
+      const t = this.battleTransitionProgress;
+      const easeIn = t * t * (2.2 - 1.2 * t);
+
+      this.camera.position.set(
+        THREE.MathUtils.lerp(this.baseCamPos.x, 0.25, easeIn),
+        THREE.MathUtils.lerp(this.baseCamPos.y, 2.25, easeIn),
+        THREE.MathUtils.lerp(this.baseCamPos.z, 3.8, easeIn)
+      );
+      this.camera.fov = THREE.MathUtils.lerp(this.baseFov, 50, easeIn);
+      this.camera.lookAt(0, THREE.MathUtils.lerp(this.baseLookAt.y, 1.55, easeIn), 0);
+      this.camera.updateProjectionMatrix();
+
+      if (this.battleTransitionProgress >= 1) {
+        const cb = this.battleTransitionCallback;
+        this.battleTransitionActive = false;
+        this.battleTransitionCallback = null;
+        cb?.();
+      }
+    } else {
+      const swayX = Math.sin(elapsed * 0.55) * 0.16;
+      const swayY = Math.cos(elapsed * 0.72) * 0.06;
+      this.camera.position.set(this.baseCamPos.x + swayX, this.baseCamPos.y + swayY, this.baseCamPos.z);
+      this.camera.lookAt(this.baseLookAt);
     }
 
-    if (this.particles.visible) {
-      const posAttr = this.particles.geometry.getAttribute('position') as THREE.BufferAttribute;
-      for (let i = 0; i < posAttr.count; i++) {
-        let py = posAttr.getY(i) + dt * 0.72;
-        if (py > 4.2) py = 0.05;
-        posAttr.setY(i, py);
-      }
-      posAttr.needsUpdate = true;
-      this.particles.rotation.y = elapsed * 0.25;
-    }
+    this.diorama.update(dt, elapsed);
   }
 }

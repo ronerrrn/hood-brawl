@@ -3,7 +3,7 @@ import '@fontsource/russo-one/latin-400.css';
 import '@fontsource/comfortaa/cyrillic-700.css';
 import '@fontsource/comfortaa/latin-700.css';
 import '@fontsource/lilita-one/latin-400.css';
-import './styles/main.css';
+import './ui/styles/index.css';
 
 import { Engine, EventBus, InputManager, QualityManager, type GameEventMap } from './core';
 import { AudioManager } from './audio';

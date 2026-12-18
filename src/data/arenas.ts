@@ -75,7 +75,7 @@ export const BOT_NAMES: readonly string[] = [
 export const GAME_MODES: Record<GameModeId, GameModeConfig> = {
   showdown: {
     id: 'showdown',
-    icon: '💀',
+    icon: 'modeShowdown',
     badge: 'КОРОЛЕВСКАЯ БИТВА',
     title: 'РАЗБОРКА НА РАЙОНЕ',
     map: 'Карта: Дворовый Тупик',
@@ -83,7 +83,7 @@ export const GAME_MODES: Record<GameModeId, GameModeConfig> = {
   },
   gemgrab: {
     id: 'gemgrab',
-    icon: '💎',
+    icon: 'modeGemgrab',
     badge: '3 НА 3 • БИТВА БАНД',
     title: 'ЗАХВАТ МАЛИНЫ',
     map: 'Карта: Шахта во Дворе',
@@ -91,7 +91,7 @@ export const GAME_MODES: Record<GameModeId, GameModeConfig> = {
   },
   blitz: {
     id: 'blitz',
-    icon: '⚡',
+    icon: 'modeBlitz',
     badge: 'ДИНАМИЧНЫЙ ЗАМЕС',
     title: 'УЛИЧНЫЙ БЛИЦ',
     map: 'Карта: Ночной Автосервис',

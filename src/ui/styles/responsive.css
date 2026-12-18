@@ -1,0 +1,222 @@
+/* =========================================================
+   RESPONSIVE ADAPTATION (Mobile Portrait, Landscape, Tablet, PC)
+   ========================================================= */
+
+/* Tablet & Narrow Desktop */
+@media (max-width: 960px) {
+  .brawlers-hub-layout {
+    grid-template-columns: 1fr;
+    grid-template-rows: auto 1fr;
+  }
+
+  .brawler-detail-strip {
+    max-height: 44vh;
+  }
+
+  .lobby-left-panel {
+    width: 152px;
+  }
+
+  .lobby-right-panel {
+    width: 126px;
+  }
+}
+
+/* Mobile Portrait */
+@media (max-width: 720px) {
+  .lobby-top-bar {
+    flex-wrap: wrap;
+    gap: 7px;
+  }
+
+  .lobby-top-left-group {
+    width: 100%;
+    justify-content: space-between;
+  }
+
+  .trophy-road-pill {
+    height: 40px;
+    padding: 0 8px;
+  }
+
+  .tr-pill-bar {
+    width: 88px;
+  }
+
+  .lobby-currencies {
+    width: 100%;
+    justify-content: space-between;
+    gap: 6px;
+  }
+
+  .currency-pill {
+    height: 34px;
+    padding: 0 9px 0 6px;
+    font-size: 0.8rem;
+  }
+
+  .lobby-icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .lobby-left-panel,
+  .lobby-right-panel {
+    top: calc(118px + var(--safe-top));
+  }
+
+  .lobby-left-panel {
+    width: 128px;
+  }
+
+  .lobby-right-panel {
+    width: 104px;
+  }
+
+  .pass-banner-btn,
+  .quests-banner-btn,
+  .lobby-action-card {
+    padding: 7px 8px;
+  }
+
+  .pass-title,
+  .quests-header,
+  .chest-card-title,
+  .card-title {
+    font-size: 0.72rem;
+  }
+
+  .quest-preview-text {
+    display: none;
+  }
+
+  .lobby-bottom-bar {
+    grid-template-columns: 1fr;
+    gap: 8px;
+  }
+
+  .btn-play-huge {
+    width: 100%;
+    min-width: 0;
+    padding: 10px 20px;
+  }
+
+  .brawler-stage-card {
+    padding: 8px 10px;
+  }
+
+  .brawler-stage-name {
+    font-size: 1rem;
+  }
+
+  .stage-arrow-btn {
+    width: 40px;
+    height: 40px;
+  }
+
+  .shop-grid {
+    grid-template-columns: 1fr;
+  }
+
+  .profile-stats-grid {
+    grid-template-columns: repeat(2, 1fr);
+  }
+
+  .minimap-wrap {
+    width: 84px;
+    height: 84px;
+  }
+
+  .hud-bottom-status {
+    width: min(250px, 50vw);
+    padding: 6px 9px;
+  }
+}
+
+/* Mobile Landscape (short viewport height) */
+@media (max-height: 540px) {
+  .lobby-screen {
+    padding-top: calc(6px + var(--safe-top));
+    padding-bottom: calc(5px + var(--safe-bottom));
+  }
+
+  .profile-widget {
+    padding: 3px 10px 3px 4px;
+  }
+
+  .profile-avatar-circle {
+    width: 36px;
+    height: 36px;
+  }
+
+  .currency-pill {
+    height: 34px;
+    font-size: 0.8rem;
+  }
+
+  .lobby-icon-btn {
+    width: 36px;
+    height: 36px;
+  }
+
+  .lobby-left-panel,
+  .lobby-right-panel {
+    top: calc(54px + var(--safe-top));
+    gap: 6px;
+  }
+
+  .lobby-bottom-wrapper {
+    margin-bottom: 5px;
+    gap: 5px;
+  }
+
+  .brawler-stage-card {
+    padding: 6px 10px;
+    gap: 4px;
+  }
+
+  .brawler-stage-name {
+    font-size: 0.96rem;
+  }
+
+  .mode-select-card {
+    padding: 6px 10px;
+  }
+
+  .mode-icon-box {
+    width: 38px;
+    height: 38px;
+  }
+
+  .btn-play-huge {
+    min-width: 170px;
+    padding: 6px 18px;
+  }
+
+  .play-btn-text {
+    font-size: 1.24rem;
+  }
+
+  .bottom-nav-dock {
+    padding: 4px;
+  }
+
+  .dock-item {
+    padding: 4px 2px;
+  }
+
+  .modal-box {
+    max-height: 92vh;
+    padding: 12px 14px;
+  }
+
+  .hud-bottom-status {
+    bottom: calc(8px + var(--safe-bottom));
+    padding: 5px 10px;
+  }
+
+  .minimap-wrap {
+    width: 80px;
+    height: 80px;
+  }
+}

@@ -460,7 +460,7 @@ export class CombatWorld {
       finalDamage = Math.round(f.damage * (BRAWLERS.senya.superStats.ambushDamageMult ?? 1.5));
       f.stealthTimer = 0;
       isAmbushCrit = true;
-      this.vfx.spawnFloatingLabel(sx, 0, sz, '💥 ЗАСАДА +50%!', '#facc15', 'crit');
+      this.vfx.spawnFloatingLabel(sx, 0, sz, 'ЗАСАДА +50%!', '#FFC933', 'crit');
     }
 
     const spdBonus =
@@ -584,7 +584,7 @@ export class CombatWorld {
             if (f.hasStarPower) {
               const healAmt = f.config.starPower.hitHeal ?? 220;
               f.hp = Math.min(f.maxHp, f.hp + healAmt);
-              this.vfx.spawnFloatingLabel(sx, 0, sz, `+${healAmt} 💚`, '#4ade80', 'heal');
+              this.vfx.spawnFloatingLabel(sx, 0, sz, `+${healAmt} HP`, '#2CE67A', 'heal');
             }
             hitEnemy = true;
           }
@@ -733,7 +733,7 @@ export class CombatWorld {
       this.audio.playSuperCast();
     }
 
-    this.vfx.spawnFloatingLabel(sx, 0, sz, '⚡ УЛЬТА!', '#facc15', 'status');
+    this.vfx.spawnFloatingLabel(sx, 0, sz, 'УЛЬТА!', '#FFC933', 'status');
 
     const id = f.config.id;
     const mult = f.powerMult * (1 + f.powerCubes * 0.08);
@@ -785,7 +785,7 @@ export class CombatWorld {
       this.vfx.spawnSmokePuff(sx, 0.9, sz, 0xa855f7, 8, 1.25);
       this.vfx.spawnBurst(sx, 1.2, sz, 0xa855f7, 14, 10);
       this.vfx.spawnShockwave(sx, sz, 4.2, 0xa855f7, 0.35);
-      this.vfx.spawnFloatingLabel(sx, 0, sz, '💨 СКРЫТНОСТЬ +35%', '#a855f7', 'status');
+      this.vfx.spawnFloatingLabel(sx, 0, sz, 'СКРЫТНОСТЬ +35%', '#A66BFF', 'status');
     } else if (id === 'don') {
       this.callbacks.onScreenShake(0.4, sx, sz, 42);
       this.callbacks.onFlashLight(sx, 1.4, sz, 0xfacc15, 3.2, 18, 0.28);
@@ -841,7 +841,7 @@ export class CombatWorld {
       }
       this.vfx.spawnSmokePuff(sx, 1.0, sz, 0xbae6fd, 8, 1.3);
       this.vfx.spawnShockwave(sx, sz, 7.2, 0x06b6d4, 0.4);
-      this.vfx.spawnFloatingLabel(sx, 0, sz, '🌪️ ЧАЙНАЯ БУРЯ!', '#06b6d4', 'status');
+      this.vfx.spawnFloatingLabel(sx, 0, sz, 'ЧАЙНАЯ БУРЯ!', '#2BD2FF', 'status');
     } else if (id === 'zurab') {
       this.audio.playDash();
       f.vx = Math.sin(angle) * (ss.dashSpeed ?? 32);
@@ -882,13 +882,13 @@ export class CombatWorld {
           this.mode
         );
       }
-      this.vfx.spawnFloatingLabel(sx, 0, sz, '✨ КАЛЕЙДОСКОП!', '#ec4899', 'status');
+      this.vfx.spawnFloatingLabel(sx, 0, sz, 'КАЛЕЙДОСКОП!', '#FF4D6D', 'status');
     } else if (id === 'fedya') {
       this.callbacks.onScreenShake(0.2, sx, sz, 30);
       this.callbacks.onFlashLight(sx, 1.4, sz, 0x10b981, 2.8, 16, 0.35);
       this.zones.push(new HealingZone3D(this.scene, sx, sz, f.uid, f.team, f.powerMult));
       this.vfx.spawnPoisonBubbles(sx, 0.5, sz, 10);
-      this.vfx.spawnFloatingLabel(sx, 0, sz, '🧪 ПАНАЦЕЯ!', '#10b981', 'status');
+      this.vfx.spawnFloatingLabel(sx, 0, sz, 'ПАНАЦЕЯ!', '#2CE67A', 'status');
     } else if (id === 'zhora') {
       this.callbacks.onScreenShake(0.26, sx, sz, 34);
       this.callbacks.onFlashLight(sx, 1.4, sz, 0x84cc16, 2.6, 14, 0.28);
@@ -905,7 +905,7 @@ export class CombatWorld {
       if (f.hasStarPower) {
         f.speedBoostTimer = Math.max(f.speedBoostTimer, ss.speedBoostDurationWithSP ?? 2.5);
       }
-      this.vfx.spawnFloatingLabel(sx, 0, sz, '🪤 ШИПЫ РАЗЛОЖЕНЫ!', '#84cc16', 'status');
+      this.vfx.spawnFloatingLabel(sx, 0, sz, 'ШИПЫ РАЗЛОЖЕНЫ!', '#A3E635', 'status');
     } else if (id === 'arkasha') {
       const empRadius = ss.empRadius ?? 14;
       const dmg = Math.round((ss.empDamage ?? 750) * mult);
@@ -916,7 +916,7 @@ export class CombatWorld {
         if (Math.hypot(sx - t.mesh.position.x, sz - t.mesh.position.z) <= empRadius) {
           this.damageFighter(t, dmg, f, 'глушилка ЭМИ');
           t.silenceTimer = Math.max(t.silenceTimer, silDur);
-          this.vfx.spawnFloatingLabel(t.mesh.position.x, 0, t.mesh.position.z, '🔇 ГЛУШИЛКА!', '#6366f1', 'status');
+          this.vfx.spawnFloatingLabel(t.mesh.position.x, 0, t.mesh.position.z, 'ГЛУШИЛКА!', '#A66BFF', 'status');
           this.vfx.spawnChainLightning(sx, sz, t.mesh.position.x, t.mesh.position.z);
           this.vfx.spawnBurst(t.mesh.position.x, 1.2, t.mesh.position.z, 0x6366f1, 10, 10);
         }
@@ -924,7 +924,7 @@ export class CombatWorld {
       this.callbacks.onFlashLight(sx, 1.6, sz, 0x6366f1, 4.4, 22, 0.38);
       this.vfx.spawnShockwave(sx, sz, empRadius, 0x6366f1, 0.45);
       this.callbacks.onScreenShake(0.5, sx, sz, 44);
-      this.vfx.spawnFloatingLabel(sx, 0, sz, '📡 ЭФИР ЗАГЛУШЕН!', '#6366f1', 'status');
+      this.vfx.spawnFloatingLabel(sx, 0, sz, 'ЭФИР ЗАГЛУШЕН!', '#A66BFF', 'status');
     }
 
     return true;
@@ -937,7 +937,7 @@ export class CombatWorld {
     const justReady = f.chargeSuper(amount);
     if (justReady) {
       if (!f.isBot) this.audio.playSuperReady();
-      this.vfx.spawnFloatingLabel(f.mesh.position.x, 0, f.mesh.position.z, '⚡ УЛЬТА ГОТОВА!', '#facc15', 'status');
+      this.vfx.spawnFloatingLabel(f.mesh.position.x, 0, f.mesh.position.z, 'УЛЬТА ГОТОВА!', '#FFC933', 'status');
     }
   }
 
@@ -1052,7 +1052,7 @@ export class CombatWorld {
             attacker.mesh.position.x,
             0,
             attacker.mesh.position.z,
-            `💨 +${heal} HP!`,
+            `+${heal} HP!`,
             '#4ade80',
             'heal'
           );
@@ -1212,7 +1212,7 @@ export class CombatWorld {
               t.vx = 0;
               t.vz = 0;
               t.dashActive = false;
-              this.vfx.spawnFloatingLabel(t.mesh.position.x, 0, t.mesh.position.z, '💫 СТАН!', '#facc15', 'status');
+              this.vfx.spawnFloatingLabel(t.mesh.position.x, 0, t.mesh.position.z, 'СТАН!', '#FFC933', 'status');
               this.vfx.spawnBurst(t.mesh.position.x, 1.2, t.mesh.position.z, 0xd97706, 10, 10);
             }
           }
@@ -1372,12 +1372,12 @@ export class CombatWorld {
             if (bp.kind === 'heal') {
               const heal = Math.round(ent.maxHp * 0.35);
               ent.hp = Math.min(ent.maxHp, ent.hp + heal);
-              this.vfx.spawnFloatingLabel(ent.mesh.position.x, 0, ent.mesh.position.z, `+${heal} 💚`, '#4ade80', 'heal');
+              this.vfx.spawnFloatingLabel(ent.mesh.position.x, 0, ent.mesh.position.z, `+${heal} HP`, '#2CE67A', 'heal');
               this.vfx.spawnPoisonBubbles(ent.mesh.position.x, 0.6, ent.mesh.position.z, 5);
               if (ent === this.player) this.audio.playHeal();
             } else {
               ent.speedBoostTimer = Math.max(ent.speedBoostTimer, 3.5);
-              this.vfx.spawnFloatingLabel(ent.mesh.position.x, 0, ent.mesh.position.z, '⚡ УСКОРЕНИЕ!', '#facc15', 'status');
+              this.vfx.spawnFloatingLabel(ent.mesh.position.x, 0, ent.mesh.position.z, 'УСКОРЕНИЕ!', '#FFC933', 'status');
               if (ent === this.player) this.audio.playDash();
             }
             this.vfx.spawnShockwave(bp.x, bp.z, 3.6, bp.kind === 'heal' ? 0x22c55e : 0xfacc15, 0.3);
@@ -1409,7 +1409,7 @@ export class CombatWorld {
         this.modeState.showdownFinaleTriggered = true;
         this.audio.playShowdownAlert();
         this.audio.setMusicIntensity(true);
-        this.callbacks.onMatchAlert('🔥 СТОЛКНОВЕНИЕ! 1 НА 1!', 2400);
+        this.callbacks.onMatchAlert('СТОЛКНОВЕНИЕ! 1 НА 1!', 2400);
       }
 
       if (!this.isGameOver) {
@@ -1441,7 +1441,7 @@ export class CombatWorld {
           ent.vx = 0;
           ent.vz = 0;
           ent.dashActive = false;
-          this.vfx.spawnFloatingLabel(ent.mesh.position.x, 0, ent.mesh.position.z, '🪤 КАПКАН!', '#84cc16', 'status');
+          this.vfx.spawnFloatingLabel(ent.mesh.position.x, 0, ent.mesh.position.z, 'КАПКАН!', '#A3E635', 'status');
           this.vfx.spawnBurst(trap.mesh.position.x, 0.8, trap.mesh.position.z, 0xef4444, 12, 11);
           this.audio.playTrapSnap();
           trap.dispose(this.scene);
@@ -1500,7 +1500,7 @@ export class CombatWorld {
         if (ent.isDead || ent.jumpFly) continue;
         if (Math.hypot(ent.mesh.position.x - pk.mesh.position.x, ent.mesh.position.z - pk.mesh.position.z) < ent.radius + 1.35) {
           ent.addPowerCube();
-          this.vfx.spawnFloatingLabel(ent.mesh.position.x, 0, ent.mesh.position.z, '+1 Звезда! ⭐', '#facc15', 'status');
+          this.vfx.spawnFloatingLabel(ent.mesh.position.x, 0, ent.mesh.position.z, '+1 ЗВЕЗДА!', '#FFC933', 'status');
           this.vfx.spawnBurst(pk.mesh.position.x, 1.2, pk.mesh.position.z, 0xfacc15, 10, 9);
           if (ent === this.player) {
             this.stats.starsCollected++;
@@ -1522,7 +1522,7 @@ export class CombatWorld {
         if (Math.hypot(ent.mesh.position.x - gm.mesh.position.x, ent.mesh.position.z - gm.mesh.position.z) < ent.radius + 1.45) {
           ent.carriedGems++;
           ent.updateBillboard(true, isLowQuality);
-          this.vfx.spawnFloatingLabel(ent.mesh.position.x, 0, ent.mesh.position.z, '+1 💎', '#e879f9', 'status');
+          this.vfx.spawnFloatingLabel(ent.mesh.position.x, 0, ent.mesh.position.z, '+1 КРИСТАЛЛ', '#E879F9', 'status');
           this.vfx.spawnBurst(gm.mesh.position.x, 1.2, gm.mesh.position.z, 0xd946ef, 10, 10);
           if (ent === this.player) {
             this.stats.gemsCollected++;
@@ -1899,7 +1899,7 @@ export class CombatWorld {
           ) {
             const healVal = Math.round((BRAWLERS.fedya.starPower.allyHeal ?? 520) * p.owner.powerMult);
             target.hp = Math.min(target.maxHp, target.hp + healVal);
-            this.vfx.spawnFloatingLabel(target.mesh.position.x, 0, target.mesh.position.z, `+${healVal} 💚`, '#4ade80', 'heal');
+            this.vfx.spawnFloatingLabel(target.mesh.position.x, 0, target.mesh.position.z, `+${healVal} HP`, '#2CE67A', 'heal');
             this.vfx.spawnPoisonBubbles(target.mesh.position.x, 0.8, target.mesh.position.z, 5);
             this.audio.playHeal();
             hitTarget = true;
@@ -1970,7 +1970,7 @@ export class CombatWorld {
               target.poisonDmg = Math.round((fSS.poisonTickDamage ?? 160) * (p.owner ? p.owner.powerMult : 1));
               target.poisonOwner = p.owner;
               target.poisonInterval = 0;
-              this.vfx.spawnFloatingLabel(target.mesh.position.x, 0, target.mesh.position.z, '☣️ ЯД!', '#c084fc', 'poison');
+              this.vfx.spawnFloatingLabel(target.mesh.position.x, 0, target.mesh.position.z, 'ЯД!', '#C084FC', 'poison');
               this.vfx.spawnPoisonBubbles(target.mesh.position.x, 0.9, target.mesh.position.z, 5);
               if (p.owner && p.owner.hasStarPower) {
                 target.slowTimer = Math.max(target.slowTimer, BRAWLERS.fedya.starPower.poisonSlowDuration ?? 1.0);

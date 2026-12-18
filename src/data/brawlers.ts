@@ -112,7 +112,7 @@ export interface BrawlerConfig {
   readonly role: string;
   readonly rarity: string;
   readonly rarityColor: string;
-  readonly avatarEmoji: string;
+  readonly roleIcon: string;
   readonly desc: string;
   readonly quote: string;
   readonly quotes: readonly string[];
@@ -177,7 +177,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     role: 'Стрелок',
     rarity: 'Начальный',
     rarityColor: '#38bdf8',
-    avatarEmoji: '🧢',
+    roleIcon: 'target',
     desc: 'Дальнобойный задира. Стреляет тяжёлыми стальными шариками из рогатки на максимальную дистанцию!',
     quote: 'Шухер, атас на районе!',
     quotes: [
@@ -212,7 +212,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     },
     starPower: {
       name: 'Шустрый калибр',
-      icon: '🎯',
+      icon: 'target',
       desc: '+15% к скорости шаров и +15% урона на дистанции дальше 20м',
       speedMult: 1.15,
       longRangeThreshold: 20,
@@ -232,7 +232,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     role: 'Тяжеловес',
     rarity: 'Редкий',
     rarityColor: '#22c55e',
-    avatarEmoji: '🕶️',
+    roleIcon: 'shield',
     desc: 'Крепкий боров в спортивках. Лупит картечью из двустволки в упор и давит линию!',
     quote: 'Всё по понятиям, братуха!',
     quotes: [
@@ -263,7 +263,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     },
     starPower: {
       name: 'Стальные нервы',
-      icon: '🛡️',
+      icon: 'shield',
       desc: 'При здоровье ниже 45% получает -22% входящего урона и +12% к скорости',
       hpThreshold: 0.45,
       damageTakenMult: 0.78,
@@ -283,7 +283,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     role: 'Ассасин',
     rarity: 'Эпический',
     rarityColor: '#a855f7',
-    avatarEmoji: '🦹',
+    roleIcon: 'wind',
     desc: 'Хитрый малый в капюшоне. Метает острые звенящие монетки-пятаки и атакует из засады.',
     quote: 'Ловкость рук — и никакого кипиша!',
     quotes: [
@@ -314,7 +314,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     },
     starPower: {
       name: 'Теневой куш',
-      icon: '💨',
+      icon: 'wind',
       desc: 'Каждое выбивание врага лечит +800 HP и ускоряет бег на +30% (2.5с)',
       killHeal: 800,
       killSpeedBoostDuration: 2.5
@@ -333,7 +333,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     role: 'Босс',
     rarity: 'Легендарный',
     rarityColor: '#facc15',
-    avatarEmoji: '👶',
+    roleIcon: 'crown',
     desc: 'Главный босс песочницы. Запускает ракеты с взрывным конфетти по площади!',
     quote: 'Ты просишь уважения, но делаешь это без соски!',
     quotes: [
@@ -369,7 +369,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     },
     starPower: {
       name: 'Усиленный заряд',
-      icon: '💣',
+      icon: 'bomb',
       desc: '+20% радиус взрыва всех ракет и +12% к урону взрыва'
     },
     skins: [
@@ -386,7 +386,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     role: 'Штурмовик',
     rarity: 'Сверхредкий',
     rarityColor: '#06b6d4',
-    avatarEmoji: '🫖',
+    roleIcon: 'flame',
     desc: 'Закипает с пол-оборота! Обжигает врагов плотной конусной струёй кипящего пара.',
     quote: 'Ща чайку вскипятим, братухи!',
     quotes: [
@@ -422,7 +422,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     },
     starPower: {
       name: 'Турбо-кипяток',
-      icon: '🔥',
+      icon: 'flame',
       desc: 'Ускоряет перезарядку чайника на 15% и продлевает паровую ауру на +1.2с',
       reloadMult: 0.85
     },
@@ -440,7 +440,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     role: 'Разрушитель',
     rarity: 'Редкий',
     rarityColor: '#22c55e',
-    avatarEmoji: '🔨',
+    roleIcon: 'fist',
     desc: 'Могучий здоровяк в тельняшке. Крушит всё вокруг размашистым ударом стального ломика!',
     quote: 'Против лома нет приёма!',
     quotes: [
@@ -473,7 +473,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     },
     starPower: {
       name: 'Тяжёлая рука',
-      icon: '🩸',
+      icon: 'heart',
       desc: 'Каждый удар ломиком по врагу восстанавливает +220 HP и толкает сильнее',
       hitHeal: 220,
       knockbackForce: 20,
@@ -493,7 +493,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     role: 'Дуэлянт',
     rarity: 'Эпический',
     rarityColor: '#ec4899',
-    avatarEmoji: '🪒',
+    roleIcon: 'sparkle',
     desc: 'Дерзкая девчонка в косухе. Её зеркальные лезвия отскакивают от стен и бьют из-за углов!',
     quote: 'Осторожно, порежу на лоскуты!',
     quotes: [
@@ -530,7 +530,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     },
     starPower: {
       name: 'Алмазная заточка',
-      icon: '✨',
+      icon: 'sparkle',
       desc: 'Отскок от стены ускоряет лезвие на 20% и усиливает урон на +25% (вместо +15%)'
     },
     skins: [
@@ -547,7 +547,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     role: 'Поддержка',
     rarity: 'Мифический',
     rarityColor: '#e11d48',
-    avatarEmoji: '💉',
+    roleIcon: 'heal',
     desc: 'Дворовый лекарь. Травит неприятелей ядрёной зелёнкой, подсвечивает их в кустах и лечит своих!',
     quote: 'Зелёнка лечит всё, даже совесть!',
     quotes: [
@@ -579,7 +579,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     },
     starPower: {
       name: 'Живая зелёнка',
-      icon: '💚',
+      icon: 'heal',
       desc: 'В режиме 3 на 3 дротики лечат союзников на 520 HP, а яд замедляет врагов на 15%',
       allyHeal: 520,
       poisonSlowDuration: 1.0
@@ -598,7 +598,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     role: 'Артиллерия',
     rarity: 'Сверхредкий',
     rarityColor: '#84cc16',
-    avatarEmoji: '🛞',
+    roleIcon: 'bomb',
     desc: 'Таксист со стажем. Перебрасывает тяжёлые колёса через заборы и раскладывает шипы!',
     quote: 'Шеф, два счётчика — и погнали!',
     quotes: [
@@ -632,7 +632,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     },
     starPower: {
       name: 'Турбо-счётчик',
-      icon: '⚡',
+      icon: 'bolt',
       desc: 'После броска шипов скорость Жоры растёт на +25% на 2.5с, а взрыв покрышки шире'
     },
     skins: [
@@ -649,7 +649,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     role: 'Контроль',
     rarity: 'Легендарный',
     rarityColor: '#6366f1',
-    avatarEmoji: '📻',
+    roleIcon: 'bolt',
     desc: 'Шпион на проводе. Запускает радиоволны с цепным током и глушит вражеские рации!',
     quote: 'Приём, приём, слышу вас чётко!',
     quotes: [
@@ -684,7 +684,7 @@ export const BRAWLERS: Record<BrawlerId, BrawlerConfig> = {
     },
     starPower: {
       name: 'Перегрузка сети',
-      icon: '⚡',
+      icon: 'bolt',
       desc: 'Цепная молния бьёт до 4 целей и замедляет поражённых врагов на 20% (1.2с)',
       chargeMult: 1.2,
       slowDuration: 1.2

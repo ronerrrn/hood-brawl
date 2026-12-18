@@ -54,8 +54,8 @@ interface PersistedPlayerSave {
 
 export class PlayerState {
   name = 'Братан #1';
-  avatar = 'kolyan';
-  customAvatar: string | null = null;
+  avatar: BrawlerId = 'kolyan';
+  customAvatar: BrawlerId | null = null;
   coins = 2400;
   gems = 60;
   stars = 350;
@@ -143,7 +143,11 @@ export class PlayerState {
       if (!raw) return;
       const data = JSON.parse(raw) as PersistedPlayerSave;
       if (data.name) this.name = data.name;
-      if (data.customAvatar !== undefined) this.customAvatar = data.customAvatar;
+      if (data.customAvatar && isBrawlerId(data.customAvatar)) {
+        this.customAvatar = data.customAvatar;
+      } else {
+        this.customAvatar = null;
+      }
       if (data.coins !== undefined) this.coins = data.coins;
       if (data.gems !== undefined) this.gems = data.gems;
       if (data.stars !== undefined) this.stars = data.stars;
@@ -173,7 +177,10 @@ export class PlayerState {
         this.selectedMode = data.selectedMode;
       }
       if (Array.isArray(data.quests) && data.quests.length === 3) {
-        this.quests = data.quests;
+        this.quests = data.quests.map((q) => {
+          const tmpl = QUEST_POOL.find((p) => p.type === q.type);
+          return tmpl ? { ...q, icon: tmpl.icon } : q;
+        });
       }
     } catch {
       // Ignore corrupted saves
@@ -329,7 +336,7 @@ export class PlayerState {
     if (diff <= 0) return 'БЕСПЛАТНО!';
     const min = Math.floor(diff / 60);
     const sec = diff % 60;
-    return `⏳ ${min}:${sec < 10 ? '0' : ''}${sec}`;
+    return `${min}:${sec < 10 ? '0' : ''}${sec}`;
   }
 
   getBrawlerLevel(id: BrawlerId): number {

@@ -13,6 +13,8 @@ import {
 } from '../rendering/ToonMaterials';
 import { VfxManager } from '../vfx/VfxManager';
 import type { AudioManager } from '../audio/AudioManager';
+import { setIconEl } from './icons';
+import { t } from './i18n';
 
 export interface BattleSceneDeps {
   engine: Engine;
@@ -154,10 +156,10 @@ export class BattleScene implements ISceneController {
 
     const startText =
       modeId === 'gemgrab'
-        ? '💎 ЗАХВАТ МАЛИНЫ! СОБЕРИ 10 КРИСТАЛЛОВ!'
+        ? 'ЗАХВАТ МАЛИНЫ! СОБЕРИ 10 КРИСТАЛЛОВ!'
         : modeId === 'blitz'
-          ? '⚡ УЛИЧНЫЙ БЛИЦ! 90 СЕКУНД НА ЗАМЕС!'
-          : '💀 РАЗБОРКА НА РАЙОНЕ! ПОГНАЛИ!';
+          ? 'УЛИЧНЫЙ БЛИЦ! 90 СЕКУНД НА ЗАМЕС!'
+          : 'РАЗБОРКА НА РАЙОНЕ! ПОГНАЛИ!';
     this.startBannerUntil = performance.now() + 2100;
     this.engine.events.emit('battle:alert', { text: startText, durationMs: 2100 });
 
@@ -172,12 +174,8 @@ export class BattleScene implements ISceneController {
     const killFeedEl = document.getElementById('killFeed');
 
     if (killFeedEl) killFeedEl.innerHTML = '';
-    if (modeIconEl) {
-      modeIconEl.textContent = modeId === 'gemgrab' ? '💎' : modeId === 'blitz' ? '⚡' : '👥';
-    }
-    if (cubeIconEl) {
-      cubeIconEl.textContent = modeId === 'gemgrab' ? '💎' : '⭐';
-    }
+    setIconEl(modeIconEl, modeId === 'gemgrab' ? 'gem' : modeId === 'blitz' ? 'bolt' : 'users', 'hb-icon-md');
+    setIconEl(cubeIconEl, modeId === 'gemgrab' ? 'gem' : 'star', 'hb-icon-md');
     if (blitzStrip) {
       blitzStrip.classList.toggle('hidden', modeId !== 'blitz');
       if (modeId !== 'blitz') blitzStrip.innerHTML = '';
@@ -457,11 +455,11 @@ export class BattleScene implements ISceneController {
       if (cubeEl) cubeEl.textContent = `${player.carriedGems}`;
       if (bannerEl) {
         if (player.isDead) {
-          bannerEl.textContent = `💀 ВОЗРОЖДЕНИЕ: ${Math.max(1, Math.ceil(player.respawnTimer))}с`;
+          bannerEl.textContent = `ВОЗРОЖДЕНИЕ: ${Math.max(1, Math.ceil(player.respawnTimer))}с`;
           bannerEl.classList.remove('hidden');
         } else if (ms.countdownTeam > 0) {
           const teamText = ms.countdownTeam === 1 ? 'ПОБЕДА ЧЕРЕЗ' : 'ВРАГ ПОБЕДИТ ЧЕРЕЗ';
-          bannerEl.textContent = `⏳ ${teamText} ${Math.max(1, Math.ceil(ms.countdownTimer))}с!`;
+          bannerEl.textContent = `${teamText} ${Math.max(1, Math.ceil(ms.countdownTimer))}с!`;
           bannerEl.classList.remove('hidden');
         } else if (!showStartBanner) {
           bannerEl.classList.add('hidden');
@@ -487,14 +485,14 @@ export class BattleScene implements ISceneController {
 
       if (bannerEl) {
         if (player.isDead) {
-          bannerEl.textContent = `💀 ВОЗРОЖДЕНИЕ: ${Math.max(1, Math.ceil(player.respawnTimer))}с`;
+          bannerEl.textContent = `ВОЗРОЖДЕНИЕ: ${Math.max(1, Math.ceil(player.respawnTimer))}с`;
           bannerEl.classList.remove('hidden');
         } else if (!showStartBanner) {
           bannerEl.classList.add('hidden');
         }
       }
     } else {
-      if (aliveEl) aliveEl.textContent = `Живых: ${this.combat.getLivingCount()}`;
+      if (aliveEl) aliveEl.textContent = `${t('alivePrefix')} ${this.combat.getLivingCount()}`;
       if (cubeEl) cubeEl.textContent = `${player.powerCubes}`;
       if (bannerEl && !showStartBanner) {
         bannerEl.classList.add('hidden');
@@ -503,14 +501,14 @@ export class BattleScene implements ISceneController {
 
     if (nameEl) nameEl.textContent = player.config.name.split(' ')[0];
     if (hpTextEl) hpTextEl.textContent = `${Math.round(player.hp)} / ${player.maxHp}`;
-    if (killsEl) killsEl.textContent = `💀 ${player.kills}`;
+    if (killsEl) killsEl.textContent = `${player.kills}`;
     if (hpFillEl) {
       const pct = Math.max(0, Math.min(100, (player.hp / player.maxHp) * 100));
       hpFillEl.style.width = `${pct}%`;
       hpFillEl.style.background =
         pct < 30
-          ? 'linear-gradient(90deg, #dc2626, #ef4444)'
-          : 'linear-gradient(90deg, #16a34a, #4ade80)';
+          ? 'linear-gradient(90deg, #C21F40, #FF4D6D)'
+          : 'linear-gradient(90deg, #16B85B, #5CFF9D)';
     }
 
     if (ammoRowEl) {

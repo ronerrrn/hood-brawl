@@ -447,14 +447,14 @@ export class InputManager {
         if (dist > 18) {
           this.didDragAim = true;
           this.aimCanceled = false;
-          attackThumb.textContent = '💥';
+          attackThumb.classList.remove('cancel-aim');
           this.state.isAiming = true;
           this.state.aimX = dx;
           this.state.aimZ = dy;
           this.state.aimMag = Math.min(1, dist / this.maxJoystickRadius);
         } else if (this.didDragAim && dist < 12) {
           this.aimCanceled = true;
-          attackThumb.textContent = '✖';
+          attackThumb.classList.add('cancel-aim');
           this.state.isAiming = false;
         }
       };
@@ -474,7 +474,7 @@ export class InputManager {
               this.maxAttackDragDist = 0;
               this.didDragAim = false;
               this.aimCanceled = false;
-              attackThumb.textContent = '💥';
+              attackThumb.classList.remove('cancel-aim');
               this.attackCenter = { x: touch.clientX, y: touch.clientY };
             }
           }
@@ -505,7 +505,7 @@ export class InputManager {
           if (e.changedTouches[i].identifier === this.attackTouchId) {
             this.attackTouchId = null;
             attackThumb.style.transform = 'translate(0px, 0px)';
-            attackThumb.textContent = '💥';
+            attackThumb.classList.remove('cancel-aim');
 
             if (!isCancel && !this.aimCanceled && this.battleActive && !this.isPaused) {
               const elapsed = performance.now() - this.attackTouchStartTime;

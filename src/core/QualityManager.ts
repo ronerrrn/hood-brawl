@@ -21,7 +21,7 @@ export interface QualityProfile {
 export const QUALITY_PROFILES: Record<QualityPreset, QualityProfile> = {
   high: {
     preset: 'high',
-    label: '✨ ВЫСОКАЯ',
+    label: 'ВЫСОКАЯ',
     maxDpr: 2,
     shadows: true,
     shadowMapSize: 2048,
@@ -38,7 +38,7 @@ export const QUALITY_PROFILES: Record<QualityPreset, QualityProfile> = {
   },
   medium: {
     preset: 'medium',
-    label: '⚡ СРЕДНЯЯ',
+    label: 'СРЕДНЯЯ',
     maxDpr: 1.5,
     shadows: true,
     shadowMapSize: 1024,
@@ -55,7 +55,7 @@ export const QUALITY_PROFILES: Record<QualityPreset, QualityProfile> = {
   },
   low: {
     preset: 'low',
-    label: '🔋 НИЗКАЯ',
+    label: 'НИЗКАЯ',
     maxDpr: 1,
     shadows: false,
     shadowMapSize: 0,

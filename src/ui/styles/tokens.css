@@ -1,0 +1,164 @@
+/* =========================================================
+   HOOD BRAWL — DESIGN TOKENS & BASE RESET
+   Modern Brawl Stars / Fortnite vibrant royal-indigo palette
+   ========================================================= */
+
+:root {
+  /* Core Panel & Outline Palette */
+  --bg-deep: #0B1224;
+  --panel-dark: #131E3A;
+  --panel-mid: #1D2F5E;
+  --panel-light: #28417E;
+  --outline: #0B1224;
+  --outline-soft: rgba(11, 18, 36, 0.72);
+  --surface-glass: rgba(19, 30, 58, 0.88);
+  --surface-glass-hi: rgba(29, 47, 94, 0.92);
+
+  /* Vibrant Accents */
+  --gold: #FFC933;
+  --gold-dark: #D48A00;
+  --gold-light: #FFE680;
+  --emerald: #2CE67A;
+  --emerald-dark: #129E4D;
+  --emerald-light: #7BFFB1;
+  --cyan: #2BD2FF;
+  --cyan-dark: #008EC2;
+  --cyan-light: #8AE8FF;
+  --coral: #FF4D6D;
+  --coral-dark: #C21F40;
+  --coral-light: #FF8DA1;
+  --violet: #A66BFF;
+  --violet-dark: #6B32CC;
+  --violet-light: #D2B3FF;
+
+  /* Text Hierarchy */
+  --text-main: #FFFFFF;
+  --text-soft: #C7D8F8;
+  --text-muted: #849CCA;
+
+  /* Typography */
+  --font-display: 'Russo One', 'Lilita One', system-ui, sans-serif;
+  --font-body: 'Comfortaa', system-ui, -apple-system, sans-serif;
+
+  /* Geometry & Elevation */
+  --border-w: 3px;
+  --border-thin: 2px;
+  --radius-sm: 10px;
+  --radius-md: 16px;
+  --radius-lg: 22px;
+  --radius-pill: 999px;
+
+  --shadow-panel: 0 8px 0 rgba(11, 18, 36, 0.85), 0 14px 28px rgba(0, 0, 0, 0.45);
+  --shadow-card: 0 5px 0 rgba(11, 18, 36, 0.9), 0 10px 20px rgba(0, 0, 0, 0.35);
+  --text-stroke-sm:
+    -1.5px -1.5px 0 #0B1224,
+     1.5px -1.5px 0 #0B1224,
+    -1.5px  1.5px 0 #0B1224,
+     1.5px  1.5px 0 #0B1224,
+     0px    2.5px 0 #0B1224;
+  --text-stroke-md:
+    -2px -2px 0 #0B1224,
+     2px -2px 0 #0B1224,
+    -2px  2px 0 #0B1224,
+     2px  2px 0 #0B1224,
+     0px  4px 0 #0B1224;
+
+  /* Safe-area insets (notches & mobile gesture bars) */
+  --safe-top: env(safe-area-inset-top, 0px);
+  --safe-bottom: env(safe-area-inset-bottom, 0px);
+  --safe-left: env(safe-area-inset-left, 0px);
+  --safe-right: env(safe-area-inset-right, 0px);
+
+  /* Z-index layers */
+  --z-canvas: 1;
+  --z-vignette: 8;
+  --z-hud: 20;
+  --z-lobby: 25;
+  --z-modal: 60;
+  --z-loot: 80;
+  --z-transition: 95;
+  --z-toast: 110;
+}
+
+*,
+*::before,
+*::after {
+  box-sizing: border-box;
+  margin: 0;
+  padding: 0;
+  user-select: none;
+  -webkit-user-select: none;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html,
+body {
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-deep);
+  color: var(--text-main);
+  font-family: var(--font-body);
+  font-weight: 700;
+  touch-action: none;
+  -webkit-font-smoothing: antialiased;
+}
+
+#game-container {
+  position: relative;
+  width: 100%;
+  height: 100%;
+  overflow: hidden;
+  background: var(--bg-deep);
+}
+
+.game-canvas-3d {
+  position: fixed;
+  inset: 0;
+  width: 100% !important;
+  height: 100% !important;
+  display: block;
+  z-index: var(--z-canvas);
+}
+
+.screen-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-lobby);
+  pointer-events: none;
+}
+
+.hidden {
+  display: none !important;
+}
+
+button,
+input {
+  font-family: inherit;
+  outline: none;
+}
+
+button {
+  cursor: pointer;
+}
+
+/* Custom sleek scrollbar for modal lists */
+::-webkit-scrollbar {
+  width: 7px;
+  height: 7px;
+}
+
+::-webkit-scrollbar-track {
+  background: rgba(11, 18, 36, 0.55);
+  border-radius: 99px;
+}
+
+::-webkit-scrollbar-thumb {
+  background: rgba(43, 210, 255, 0.48);
+  border-radius: 99px;
+  border: 1px solid var(--outline);
+}
+
+::-webkit-scrollbar-thumb:hover {
+  background: var(--cyan);
+}

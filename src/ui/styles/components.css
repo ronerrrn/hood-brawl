@@ -1,0 +1,386 @@
+/* =========================================================
+   REUSABLE TACTILE BRAWL COMPONENTS
+   SVG icons, 3D glossy buttons, pills, bars, tabs, toast
+   ========================================================= */
+
+/* Unified SVG Icon Kit sizing */
+.hb-icon {
+  display: inline-block;
+  width: 1.25em;
+  height: 1.25em;
+  vertical-align: middle;
+  flex-shrink: 0;
+  filter: drop-shadow(0 2px 0 rgba(11, 18, 36, 0.65));
+}
+
+.hb-icon-xs { width: 15px; height: 15px; }
+.hb-icon-sm { width: 18px; height: 18px; }
+.hb-icon-md { width: 22px; height: 22px; }
+.hb-icon-lg { width: 30px; height: 30px; }
+.hb-icon-xl { width: 42px; height: 42px; }
+.hb-icon-xxl { width: 78px; height: 78px; }
+
+.icon-slot {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  line-height: 1;
+  flex-shrink: 0;
+}
+
+/* Display typography utility */
+.display-text {
+  font-family: var(--font-display);
+  letter-spacing: 0.03em;
+  text-shadow: var(--text-stroke-sm);
+}
+
+/* =========================================================
+   TACTILE 3D BRAWL BUTTONS
+   Glossy top sheen + dark cartoon outline + 3D bottom lip + click bounce
+   ========================================================= */
+.brawl-btn {
+  position: relative;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 8px;
+  padding: 12px 22px;
+  border: var(--border-w) solid var(--outline);
+  border-radius: var(--radius-md);
+  font-family: var(--font-display);
+  font-size: 0.96rem;
+  letter-spacing: 0.04em;
+  text-transform: uppercase;
+  color: #FFFFFF;
+  text-shadow: var(--text-stroke-sm);
+  transform: skewX(-5deg) translateY(0);
+  transition: transform 0.11s cubic-bezier(0.22, 1.4, 0.36, 1),
+              box-shadow 0.11s ease,
+              filter 0.12s ease;
+  overflow: hidden;
+  pointer-events: auto;
+}
+
+.brawl-btn > * {
+  transform: skewX(5deg);
+}
+
+.brawl-btn::before {
+  content: '';
+  position: absolute;
+  top: 2px;
+  left: 6px;
+  right: 6px;
+  height: 44%;
+  border-radius: 10px 10px 4px 4px;
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.42), rgba(255, 255, 255, 0.04));
+  pointer-events: none;
+}
+
+.brawl-btn:hover:not(:disabled) {
+  filter: brightness(1.07);
+  transform: skewX(-5deg) translateY(-2px);
+}
+
+.brawl-btn:active:not(:disabled) {
+  transform: skewX(-5deg) translateY(4px) scale(0.97);
+}
+
+.brawl-btn:disabled {
+  opacity: 0.56;
+  cursor: not-allowed;
+  filter: saturate(0.45);
+}
+
+/* Primary Gold CTA */
+.btn-primary {
+  background: linear-gradient(180deg, #FFE159 0%, #FFC933 55%, #F2A300 100%);
+  box-shadow: 0 5px 0 var(--gold-dark), 0 8px 0 var(--outline), 0 12px 22px rgba(0, 0, 0, 0.4);
+}
+.btn-primary:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--gold-dark), 0 3px 0 var(--outline);
+}
+
+/* Emerald Go / Upgrade */
+.btn-emerald {
+  background: linear-gradient(180deg, #5CFF9D 0%, #2CE67A 58%, #18B85B 100%);
+  box-shadow: 0 5px 0 var(--emerald-dark), 0 8px 0 var(--outline), 0 12px 22px rgba(0, 0, 0, 0.38);
+}
+.btn-emerald:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--emerald-dark), 0 3px 0 var(--outline);
+}
+
+/* Cyan Info / Action */
+.btn-info {
+  background: linear-gradient(180deg, #6CE4FF 0%, #2BD2FF 55%, #00A5DB 100%);
+  box-shadow: 0 5px 0 var(--cyan-dark), 0 8px 0 var(--outline), 0 10px 18px rgba(0, 0, 0, 0.35);
+}
+.btn-info:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--cyan-dark), 0 3px 0 var(--outline);
+}
+
+/* Violet Special */
+.btn-secondary {
+  background: linear-gradient(180deg, #C79CFF 0%, #A66BFF 55%, #8240EB 100%);
+  box-shadow: 0 5px 0 var(--violet-dark), 0 8px 0 var(--outline), 0 10px 18px rgba(0, 0, 0, 0.35);
+}
+.btn-secondary:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--violet-dark), 0 3px 0 var(--outline);
+}
+
+/* Coral Danger */
+.btn-danger {
+  background: linear-gradient(180deg, #FF7B93 0%, #FF4D6D 55%, #D92649 100%);
+  box-shadow: 0 5px 0 var(--coral-dark), 0 8px 0 var(--outline), 0 10px 18px rgba(0, 0, 0, 0.35);
+}
+.btn-danger:active:not(:disabled) {
+  box-shadow: 0 1px 0 var(--coral-dark), 0 3px 0 var(--outline);
+}
+
+/* Neutral Indigo */
+.btn-neutral {
+  background: linear-gradient(180deg, #324E91 0%, #1D2F5E 100%);
+  box-shadow: 0 5px 0 #0F1933, 0 8px 0 var(--outline);
+}
+.btn-neutral:active:not(:disabled) {
+  box-shadow: 0 1px 0 #0F1933, 0 3px 0 var(--outline);
+}
+
+.btn-sm {
+  padding: 7px 14px;
+  font-size: 0.78rem;
+  border-radius: 12px;
+  border-width: 2.5px;
+}
+
+.btn-pulse {
+  animation: hbPulseGlow 1.9s ease-in-out infinite;
+}
+
+@keyframes hbPulseGlow {
+  0%, 100% {
+    filter: brightness(1) drop-shadow(0 0 8px rgba(255, 201, 51, 0.45));
+  }
+  50% {
+    filter: brightness(1.1) drop-shadow(0 0 18px rgba(255, 201, 51, 0.85));
+  }
+}
+
+/* Square Glossy Icon Buttons (Settings, Guide, Pause, Close) */
+.lobby-icon-btn,
+.close-btn {
+  position: relative;
+  width: 44px;
+  height: 44px;
+  border-radius: 13px;
+  border: var(--border-w) solid var(--outline);
+  background: linear-gradient(180deg, #2B4585 0%, #192A56 100%);
+  box-shadow: 0 4px 0 var(--outline), inset 0 2px 0 rgba(255, 255, 255, 0.28);
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  color: #FFFFFF;
+  pointer-events: auto;
+  transition: transform 0.1s ease, filter 0.12s ease;
+}
+
+.lobby-icon-btn:hover,
+.close-btn:hover {
+  filter: brightness(1.14);
+  transform: translateY(-2px);
+}
+
+.lobby-icon-btn:active,
+.close-btn:active {
+  transform: translateY(3px) scale(0.95);
+  box-shadow: 0 1px 0 var(--outline);
+}
+
+.close-btn {
+  width: 40px;
+  height: 40px;
+  background: linear-gradient(180deg, #FF738C 0%, #FF4D6D 60%, #C92041 100%);
+}
+
+/* Notification Red/Gold Dot */
+.notif-dot,
+.dock-dot,
+.tab-dot,
+.tr-claim-dot {
+  width: 11px;
+  height: 11px;
+  border-radius: 50%;
+  background: var(--coral);
+  border: 2px solid var(--outline);
+  box-shadow: 0 0 10px rgba(255, 77, 109, 0.85);
+  display: inline-block;
+  animation: hbDotBounce 1.4s ease-in-out infinite;
+}
+
+@keyframes hbDotBounce {
+  0%, 100% { transform: scale(1); }
+  50% { transform: scale(1.25); }
+}
+
+/* Currency Pills */
+.currency-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  height: 40px;
+  padding: 0 14px 0 9px;
+  border-radius: 13px;
+  border: var(--border-w) solid var(--outline);
+  background: linear-gradient(180deg, #1E3163 0%, #131E3A 100%);
+  box-shadow: 0 4px 0 var(--outline), inset 0 2px 0 rgba(255, 255, 255, 0.16);
+  font-family: var(--font-display);
+  font-size: 0.94rem;
+  color: #FFFFFF;
+  text-shadow: var(--text-stroke-sm);
+  pointer-events: auto;
+}
+
+.points-pill { border-bottom-color: var(--violet); }
+.coins-pill  { border-bottom-color: var(--gold); }
+.gems-pill   { border-bottom-color: var(--emerald); }
+
+.cur-amount {
+  letter-spacing: 0.02em;
+}
+
+/* Custom Range Slider */
+.volume-slider {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 148px;
+  height: 12px;
+  border-radius: 99px;
+  background: #0D162D;
+  border: 2px solid var(--outline);
+  box-shadow: inset 0 2px 4px rgba(0, 0, 0, 0.65);
+  cursor: pointer;
+}
+
+.volume-slider::-webkit-slider-thumb {
+  -webkit-appearance: none;
+  appearance: none;
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #FFE159, #FFC933);
+  border: 2.5px solid var(--outline);
+  box-shadow: 0 3px 0 var(--outline);
+  cursor: pointer;
+}
+
+.volume-slider::-moz-range-thumb {
+  width: 24px;
+  height: 24px;
+  border-radius: 50%;
+  background: linear-gradient(180deg, #FFE159, #FFC933);
+  border: 2.5px solid var(--outline);
+  box-shadow: 0 3px 0 var(--outline);
+  cursor: pointer;
+}
+
+/* Modal Hub Tabs */
+.hub-tabs {
+  display: flex;
+  gap: 8px;
+  padding: 6px;
+  background: rgba(11, 18, 36, 0.55);
+  border: 2.5px solid var(--outline);
+  border-radius: 16px;
+  margin-bottom: 14px;
+}
+
+.hub-tab {
+  position: relative;
+  flex: 1;
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 10px 12px;
+  border-radius: 11px;
+  border: 2px solid transparent;
+  background: transparent;
+  color: var(--text-soft);
+  font-family: var(--font-display);
+  font-size: 0.84rem;
+  letter-spacing: 0.03em;
+  text-transform: uppercase;
+  transition: background 0.14s ease, color 0.14s ease, transform 0.1s ease;
+}
+
+.hub-tab:hover {
+  color: #FFFFFF;
+  background: rgba(43, 210, 255, 0.12);
+}
+
+.hub-tab.active {
+  color: #FFFFFF;
+  background: linear-gradient(180deg, #3264D6 0%, #1F439E 100%);
+  border-color: var(--outline);
+  box-shadow: 0 3px 0 var(--outline), inset 0 2px 0 rgba(255, 255, 255, 0.25);
+  text-shadow: var(--text-stroke-sm);
+}
+
+.hub-tab .tab-dot {
+  position: absolute;
+  top: 5px;
+  right: 7px;
+  width: 9px;
+  height: 9px;
+}
+
+/* In-Game Toast */
+.ingame-toast {
+  position: fixed;
+  top: calc(16px + var(--safe-top));
+  left: 50%;
+  transform: translateX(-50%);
+  z-index: var(--z-toast);
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+  padding: 10px 18px;
+  border-radius: 16px;
+  border: var(--border-w) solid var(--outline);
+  background: linear-gradient(180deg, #243C75 0%, #131E3A 100%);
+  box-shadow: 0 6px 0 var(--outline), 0 14px 28px rgba(0, 0, 0, 0.55);
+  font-family: var(--font-display);
+  font-size: 0.88rem;
+  color: #FFFFFF;
+  text-shadow: var(--text-stroke-sm);
+  max-width: min(92vw, 460px);
+  pointer-events: none;
+  animation: hbToastIn 0.22s cubic-bezier(0.22, 1.4, 0.36, 1);
+}
+
+@keyframes hbToastIn {
+  from {
+    opacity: 0;
+    transform: translateX(-50%) translateY(-14px) scale(0.92);
+  }
+  to {
+    opacity: 1;
+    transform: translateX(-50%) translateY(0) scale(1);
+  }
+}
+
+/* Smooth Battle Camera Transition Wipe */
+.battle-transition-overlay {
+  position: fixed;
+  inset: 0;
+  z-index: var(--z-transition);
+  pointer-events: none;
+  opacity: 0;
+  background: radial-gradient(circle at 50% 50%, rgba(255, 201, 51, 0.25) 0%, #0B1224 72%);
+  transition: opacity 0.34s ease-in;
+}
+
+.battle-transition-overlay.active {
+  opacity: 1;
+}
