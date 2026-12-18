@@ -3,12 +3,16 @@ import type { Engine, ISceneController, SceneEnterPayload } from '../core/Engine
 import type { QualityProfile } from '../core/QualityManager';
 import { BRAWLERS, getBrawlerStatsAtLevel, type BrawlerId, type GameModeId } from '../data';
 import { buildArena, resolveCircleWallCollisions, type BuiltArena } from '../arenas/ArenaBuilder';
-import { createBrawlerModel, type BrawlerModelRig } from '../characters/BrawlerModel';
+import {
+  BrawlerAnimator,
+  buildBrawlerVisual,
+  getMuzzleWorldPosition,
+  type HumanoidRig
+} from '../characters';
 import { LightingRig } from '../rendering/LightingRig';
 import {
   disposeObject3D,
   setObjectContactShadowsVisible,
-  setObjectHitFlash,
   setObjectOutlinesVisible,
   syncObjectToonLighting
 } from '../rendering/ToonMaterials';
@@ -38,16 +42,17 @@ export class BattleScene implements ISceneController {
   private readonly desiredCamPos = new THREE.Vector3();
 
   private arena: BuiltArena | null = null;
-  private playerRig: BrawlerModelRig | null = null;
+  private playerRig: HumanoidRig | null = null;
+  private playerAnimator: BrawlerAnimator | null = null;
   private playerConfig = BRAWLERS.kolyan;
   private playerMaxHp = 3350;
   private playerAmmo = 3;
   private readonly maxAmmo = 3;
   private reloadTimer = 0;
   private superCharge = 0;
-  private hitFlashTimer = 0;
-  private walkCycle = 0;
   private shakeIntensity = 0;
+  private lastAimAngle = 0;
+  private readonly tmpMuzzlePos = new THREE.Vector3();
 
   private unsubFire: (() => void) | null = null;
   private unsubQuickFire: (() => void) | null = null;
@@ -82,17 +87,18 @@ export class BattleScene implements ISceneController {
     this.playerAmmo = this.maxAmmo;
     this.reloadTimer = 0;
     this.superCharge = 0;
-    this.hitFlashTimer = 0;
     this.shakeIntensity = 0;
+    this.lastAimAngle = 0;
 
     this.arena = buildArena(modeId);
     this.scene.background = new THREE.Color(this.arena.bgColor);
     this.scene.fog = new THREE.FogExp2(this.arena.bgColor, 0.0068);
     this.scene.add(this.arena.root);
 
-    this.playerRig = createBrawlerModel(brawlerId, skinId);
-    this.playerRig.group.position.set(0, 0, modeId === 'gemgrab' ? 50 : 0);
-    this.scene.add(this.playerRig.group);
+    this.playerRig = buildBrawlerVisual({ brawlerId, skinId, team: 'ally' });
+    this.playerRig.root.position.set(0, 0, modeId === 'gemgrab' ? 50 : 0);
+    this.scene.add(this.playerRig.root);
+    this.playerAnimator = new BrawlerAnimator(this.playerRig);
 
     syncObjectToonLighting(
       this.scene,
@@ -105,8 +111,8 @@ export class BattleScene implements ISceneController {
     const profile = this.engine.quality.getProfile();
     this.onQualityChange(profile);
 
-    this.camera.position.copy(this.playerRig.group.position).add(this.cameraOffset);
-    this.camera.lookAt(this.playerRig.group.position.x, 1.2, this.playerRig.group.position.z);
+    this.camera.position.copy(this.playerRig.root.position).add(this.cameraOffset);
+    this.camera.lookAt(this.playerRig.root.position.x, 1.35, this.playerRig.root.position.z);
 
     this.bindBattleEvents();
     this.syncHudDom();
@@ -116,8 +122,7 @@ export class BattleScene implements ISceneController {
     this.unbindBattleEvents();
     this.unsubFire = this.engine.events.on('input:fire', ({ angle }) => this.performFire(angle));
     this.unsubQuickFire = this.engine.events.on('input:quickFire', () => {
-      const angle = this.playerRig ? this.playerRig.group.rotation.y : 0;
-      this.performFire(angle);
+      this.performFire(this.lastAimAngle);
     });
     this.unsubSuper = this.engine.events.on('input:super', () => this.performSuper());
   }
@@ -132,17 +137,20 @@ export class BattleScene implements ISceneController {
   }
 
   private performFire(angle: number): void {
-    if (!this.playerRig || this.playerAmmo <= 0) return;
+    if (!this.playerRig || !this.playerAnimator || this.playerAmmo <= 0) return;
     this.playerAmmo--;
-    this.playerRig.group.rotation.y = angle;
+    this.lastAimAngle = angle;
+    this.playerAnimator.triggerAttack(this.playerConfig.attackType);
     this.superCharge = Math.min(1, this.superCharge + 0.25);
 
-    const p = this.playerRig.group.position;
-    const fxX = p.x + Math.sin(angle) * 2.1;
-    const fxZ = p.z + Math.cos(angle) * 2.1;
-    this.vfx.spawnBurst(fxX, 1.2, fxZ, this.playerConfig.color, 10, 12);
-    this.vfx.spawnShockwave(fxX, fxZ, 3.2, this.playerConfig.color, 0.25);
-    this.lightingRig.triggerFlash(fxX, 1.2, fxZ, this.playerConfig.color, 3.0, 14, 0.2);
+    this.playerAnimator.update(0.016, performance.now() * 0.001, {
+      aimAngle: angle,
+      isAiming: true
+    });
+    const muzzle = getMuzzleWorldPosition(this.playerRig, this.tmpMuzzlePos);
+    this.vfx.spawnBurst(muzzle.x, muzzle.y, muzzle.z, this.playerConfig.color, 10, 12);
+    this.vfx.spawnShockwave(muzzle.x, muzzle.z, 3.2, this.playerConfig.color, 0.25);
+    this.lightingRig.triggerFlash(muzzle.x, muzzle.y, muzzle.z, this.playerConfig.color, 3.0, 14, 0.2);
     this.audio.playFire();
     if (this.engine.quality.getScreenShake()) {
       this.shakeIntensity = Math.max(this.shakeIntensity, 0.22);
@@ -151,10 +159,11 @@ export class BattleScene implements ISceneController {
   }
 
   private performSuper(): void {
-    if (!this.playerRig || this.superCharge < 1) return;
+    if (!this.playerRig || !this.playerAnimator || this.superCharge < 1) return;
     this.superCharge = 0;
-    this.hitFlashTimer = 0.22;
-    const p = this.playerRig.group.position;
+    this.playerAnimator.triggerSuper();
+    this.playerAnimator.triggerHit(0, -1);
+    const p = this.playerRig.root.position;
     this.vfx.spawnBurst(p.x, 1.4, p.z, 0xfacc15, 22, 16);
     this.vfx.spawnShockwave(p.x, p.z, 8.5, this.playerConfig.color, 0.45);
     this.lightingRig.triggerFlash(p.x, 1.6, p.z, 0xfacc15, 4.5, 22, 0.32);
@@ -178,9 +187,10 @@ export class BattleScene implements ISceneController {
       this.arena = null;
     }
     if (this.playerRig) {
-      this.scene.remove(this.playerRig.group);
-      disposeObject3D(this.playerRig.group);
+      this.scene.remove(this.playerRig.root);
+      disposeObject3D(this.playerRig.root);
       this.playerRig = null;
+      this.playerAnimator = null;
     }
   }
 
@@ -214,10 +224,11 @@ export class BattleScene implements ISceneController {
       }
     }
 
-    if (this.playerRig) {
+    if (this.playerRig && this.playerAnimator) {
       const move = this.engine.input.getMovementVector();
-      const pos = this.playerRig.group.position;
-      const isMoving = Math.abs(move.x) > 0.02 || Math.abs(move.z) > 0.02;
+      const pos = this.playerRig.root.position;
+      const moveMag = Math.hypot(move.x, move.z);
+      const isMoving = moveMag > 0.02;
 
       if (isMoving) {
         pos.x += move.x * this.playerConfig.speed * dt;
@@ -225,39 +236,36 @@ export class BattleScene implements ISceneController {
         if (this.arena) {
           resolveCircleWallCollisions(pos, 1.35, this.arena.walls, this.arena.arenaHalf);
         }
-        this.walkCycle += dt * 14;
-        this.playerRig.footL.position.z = 0.12 + Math.sin(this.walkCycle) * 0.35;
-        this.playerRig.footR.position.z = 0.12 - Math.sin(this.walkCycle) * 0.35;
-        this.playerRig.body.position.y = 1.32 + Math.abs(Math.sin(this.walkCycle)) * 0.12;
-      } else {
-        this.playerRig.footL.position.z = 0.12;
-        this.playerRig.footR.position.z = 0.12;
-        this.playerRig.body.position.y = 1.32;
       }
 
       this.engine.input.setPlayerPosition(pos.x, pos.z);
 
-      // Rotate toward touch aim, mouse world cursor, or movement direction
+      // Compute aim angle from touch aim, mouse world cursor, or movement direction
       const inp = this.engine.input.state;
+      let isAiming = false;
       if (inp.isAiming && inp.aimMag > 0.1) {
-        this.playerRig.group.rotation.y = Math.atan2(inp.aimX, inp.aimZ);
+        this.lastAimAngle = Math.atan2(inp.aimX, inp.aimZ);
+        isAiming = true;
       } else if (inp.hasMouseMoved) {
         this.engine.input.updateMouseWorldPos();
         const dx = inp.mouseWorldPos.x - pos.x;
         const dz = inp.mouseWorldPos.z - pos.z;
         if (dx * dx + dz * dz > 0.05) {
-          this.playerRig.group.rotation.y = Math.atan2(dx, dz);
+          this.lastAimAngle = Math.atan2(dx, dz);
+          isAiming = true;
         }
       } else if (isMoving) {
-        this.playerRig.group.rotation.y = Math.atan2(move.x, move.z);
+        this.lastAimAngle = Math.atan2(move.x, move.z);
       }
 
-      if (this.hitFlashTimer > 0) {
-        this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
-        setObjectHitFlash(this.playerRig.group, this.hitFlashTimer / 0.22);
-      } else {
-        setObjectHitFlash(this.playerRig.group, 0);
-      }
+      this.playerAnimator.update(dt, elapsed, {
+        isLobby: false,
+        moveX: move.x,
+        moveZ: move.z,
+        speedRatio: Math.min(1, moveMag),
+        aimAngle: this.lastAimAngle,
+        isAiming
+      });
 
       this.lightingRig.followTarget(pos.x, pos.z);
 
@@ -268,7 +276,7 @@ export class BattleScene implements ISceneController {
         this.camera.position.y += (Math.random() - 0.5) * this.shakeIntensity * 0.6;
         this.shakeIntensity = Math.max(0, this.shakeIntensity - dt * 2.8);
       }
-      this.camera.lookAt(pos.x, 1.2, pos.z);
+      this.camera.lookAt(pos.x, 1.35, pos.z);
     }
 
     this.syncHudDom();

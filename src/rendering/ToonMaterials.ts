@@ -38,6 +38,8 @@ export interface OutlineMaterialOptions {
   maxScale?: number;
   opacity?: number;
   transparent?: boolean;
+  useSmoothNormal?: boolean;
+  outlineMaterial?: THREE.ShaderMaterial;
 }
 
 export interface ToonUniformSet {
@@ -188,6 +190,7 @@ export function createOutlineMaterial(options: OutlineMaterialOptions = {}): THR
     vertexShader: outlineVert,
     fragmentShader: outlineFrag,
     uniforms: merged,
+    defines: options.useSmoothNormal ? { USE_SMOOTH_NORMAL: '' } : undefined,
     fog: true,
     side: THREE.BackSide,
     transparent: options.transparent ?? false,
@@ -200,15 +203,23 @@ export function createOutlineMaterial(options: OutlineMaterialOptions = {}): THR
 
 /**
  * Attaches an inverted-hull outline child mesh to any target mesh.
+ * Automatically uses `aSmoothNormal` if present on the target geometry.
  */
 export function attachOutline(mesh: THREE.Mesh, options: OutlineMaterialOptions = {}): THREE.Mesh {
-  const outlineMat = createOutlineMaterial(options);
+  const hasSmooth = Boolean(mesh.geometry.getAttribute('aSmoothNormal'));
+  const useSmoothNormal = options.useSmoothNormal ?? hasSmooth;
+  const sharedMat = options.outlineMaterial;
+  const outlineMat = sharedMat ?? createOutlineMaterial({ ...options, useSmoothNormal });
+
   const outlineMesh = new THREE.Mesh(mesh.geometry, outlineMat);
   outlineMesh.name = 'toonOutline';
   outlineMesh.castShadow = false;
   outlineMesh.receiveShadow = false;
   outlineMesh.userData.isOutline = true;
   outlineMesh.userData.sharedGeo = true;
+  if (sharedMat) {
+    outlineMesh.userData.sharedMat = true;
+  }
   mesh.add(outlineMesh);
   return outlineMesh;
 }
@@ -293,9 +304,10 @@ export function disposeObject3D(obj: THREE.Object3D | null): void {
     if (mesh.geometry && !child.userData.sharedGeo) {
       mesh.geometry.dispose();
     }
-    if (mesh.material) {
+    if (mesh.material && !child.userData.sharedMat) {
       const mats = Array.isArray(mesh.material) ? mesh.material : [mesh.material];
       for (const m of mats) {
+        if (m.userData?.sharedMaterial) continue;
         if ('map' in m && m.map && child.userData.disposeOwnMap && m.map instanceof THREE.Texture) {
           m.map.dispose();
         }

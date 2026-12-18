@@ -3,17 +3,17 @@ import type { ISceneController, SceneEnterPayload } from '../core/Engine';
 import type { QualityProfile } from '../core/QualityManager';
 import { BRAWLERS, getBrawlerSkin, type BrawlerId } from '../data';
 import {
-  createBrawlerModel,
+  BrawlerAnimator,
+  buildBrawlerVisual,
   createLobbyPodium,
   updatePodiumAccentColor,
-  type BrawlerModelRig
-} from '../characters/BrawlerModel';
+  type HumanoidRig
+} from '../characters';
 import { LightingRig } from '../rendering/LightingRig';
 import { TextureFactory } from '../rendering/TextureFactory';
 import {
   disposeObject3D,
   setObjectContactShadowsVisible,
-  setObjectHitFlash,
   setObjectOutlinesVisible,
   syncObjectToonLighting
 } from '../rendering/ToonMaterials';
@@ -32,16 +32,14 @@ export class LobbyScene implements ISceneController {
   private readonly floorRing: THREE.Mesh;
   private readonly spotBeam: THREE.Mesh;
 
-  private brawlerRig: BrawlerModelRig | null = null;
+  private brawlerRig: HumanoidRig | null = null;
+  private brawlerAnimator: BrawlerAnimator | null = null;
   private currentBrawlerId: BrawlerId = 'kolyan';
   private currentSkinId = 'default';
   private currentProfile: QualityProfile | null = null;
 
   private rotationY = 0.25;
   private popScale = 1.0;
-  private jumpY = 0;
-  private jumpVelocity = 0;
-  private hitFlashTimer = 0;
   private isDragging = false;
 
   constructor() {
@@ -50,8 +48,8 @@ export class LobbyScene implements ISceneController {
     this.scene.fog = new THREE.FogExp2(0x091328, 0.018);
 
     this.camera = new THREE.PerspectiveCamera(34, 1, 0.1, 100);
-    this.camera.position.set(0, 3.15, 11.4);
-    this.camera.lookAt(0, 0.55, 0);
+    this.camera.position.set(0, 3.35, 11.8);
+    this.camera.lookAt(0, 0.85, 0);
 
     this.lightingRig = new LightingRig(this.scene, 'lobby');
     this.podium = createLobbyPodium(0x38bdf8);
@@ -120,10 +118,7 @@ export class LobbyScene implements ISceneController {
   }
 
   triggerJump(flash = true): void {
-    this.jumpVelocity = 0.28;
-    if (flash) {
-      this.hitFlashTimer = 0.16;
-    }
+    this.brawlerAnimator?.triggerLobbyReact(flash);
   }
 
   setBrawler(brawlerId: BrawlerId, skinId: string, popAnim = true): void {
@@ -144,14 +139,16 @@ export class LobbyScene implements ISceneController {
     if (!changed) return;
 
     if (this.brawlerRig) {
-      this.scene.remove(this.brawlerRig.group);
-      disposeObject3D(this.brawlerRig.group);
+      this.scene.remove(this.brawlerRig.root);
+      disposeObject3D(this.brawlerRig.root);
       this.brawlerRig = null;
+      this.brawlerAnimator = null;
     }
 
-    this.brawlerRig = createBrawlerModel(brawlerId, skinId);
-    this.brawlerRig.group.position.set(0, 0, 0);
-    this.scene.add(this.brawlerRig.group);
+    this.brawlerRig = buildBrawlerVisual({ brawlerId, skinId, team: 'neutral' });
+    this.brawlerRig.root.position.set(0, 0, 0);
+    this.scene.add(this.brawlerRig.root);
+    this.brawlerAnimator = new BrawlerAnimator(this.brawlerRig);
 
     syncObjectToonLighting(
       this.scene,
@@ -188,14 +185,14 @@ export class LobbyScene implements ISceneController {
     const asp = width / Math.max(1, height);
     this.camera.aspect = asp;
     if (asp < 0.85) {
-      this.camera.position.set(0, 3.4, 15.6);
-      this.camera.lookAt(0, 0.2, 0);
+      this.camera.position.set(0, 3.6, 15.8);
+      this.camera.lookAt(0, 0.5, 0);
     } else if (height < 520) {
-      this.camera.position.set(0, 3.05, 13.6);
-      this.camera.lookAt(0, -0.35, 0);
+      this.camera.position.set(0, 3.25, 13.8);
+      this.camera.lookAt(0, 0.1, 0);
     } else {
-      this.camera.position.set(0, 3.15, 11.4);
-      this.camera.lookAt(0, 0.55, 0);
+      this.camera.position.set(0, 3.35, 11.8);
+      this.camera.lookAt(0, 0.85, 0);
     }
     this.camera.updateProjectionMatrix();
   }
@@ -213,34 +210,14 @@ export class LobbyScene implements ISceneController {
       this.rotationY += dt * 0.42;
     }
 
-    if (this.jumpY > 0 || this.jumpVelocity > 0) {
-      this.jumpY += this.jumpVelocity * (dt * 60);
-      this.jumpVelocity -= 0.03 * (dt * 60);
-      if (this.jumpY <= 0) {
-        this.jumpY = 0;
-        this.jumpVelocity = 0;
-      }
-    }
-
     if (this.popScale < 1.0) {
       this.popScale = Math.min(1.0, this.popScale + dt * 3.8);
     }
 
-    if (this.brawlerRig) {
-      this.brawlerRig.group.scale.setScalar(this.popScale);
-      const idleBounce = Math.sin(elapsed * 3.2) * 0.05;
-      this.brawlerRig.group.position.y = this.jumpY + idleBounce;
-      this.brawlerRig.group.rotation.y = this.rotationY;
-
-      this.brawlerRig.handsGroup.position.y = Math.sin(elapsed * 4.2) * 0.04;
-      this.brawlerRig.handsGroup.rotation.x = Math.sin(elapsed * 2.8) * 0.05;
-
-      if (this.hitFlashTimer > 0) {
-        this.hitFlashTimer = Math.max(0, this.hitFlashTimer - dt);
-        setObjectHitFlash(this.brawlerRig.group, this.hitFlashTimer / 0.16);
-      } else {
-        setObjectHitFlash(this.brawlerRig.group, 0);
-      }
+    if (this.brawlerRig && this.brawlerAnimator) {
+      this.brawlerRig.root.scale.setScalar(this.popScale);
+      this.brawlerRig.root.rotation.y = this.rotationY;
+      this.brawlerAnimator.update(dt, elapsed, { isLobby: true });
     }
 
     const holoRing = this.podium.getObjectByName('podiumHoloRing');

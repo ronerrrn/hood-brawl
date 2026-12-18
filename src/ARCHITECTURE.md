@@ -7,7 +7,7 @@
 | `src/core/` | `Engine.ts` (единый `WebGLRenderer`, общий `requestAnimationFrame` loop, переключение сцен `lobby` ↔ `battle`), `QualityManager.ts` (`high`/`medium`/`low` + автоопределение мобилки), `ObjectPool.ts`, `EventBus.ts`, `InputManager.ts` (WASD/мышь + сенсорные стики с quick-tap auto-aim). |
 | `src/data/` | Строго типизированные конфигурации: `brawlers.ts` (10 бойцов, пассивки, скины, скейлинг уровней), `arenas.ts` (`ARENA_LAYOUTS` и режимы), `progression.ts` (квесты, Блатной пасс, Путь славы, магазин). |
 | `src/rendering/` | Новое графическое ядро в стиле Brawl Stars / Fortnite: `ToonMaterials.ts`, `LightingRig.ts`, `PostFX.ts`, `TextureFactory.ts`, `shaders/*.glsl`. |
-| `src/characters/` | `BrawlerModel.ts` — процедурные 3D-модели всех 10 бойцов и подиум лобби на базе `ToonMaterials` + `attachOutline` + `createContactShadow`. |
+| `src/characters/` | Процедурные стилизованные 3D-гуманоиды всех 10 бойцов в 3 скинах (`StylizedMeshUtil.ts` с averaged smooth normals и кешем геометрий, `HumanoidRig.ts`, `BrawlerVisualBuilder.ts`, `brawlerDesigns.ts`, `BrawlerAnimator.ts`) + подиум лобби (`BrawlerModel.ts`). |
 | `src/arenas/` | `ArenaBuilder.ts` — сборка 3D-арен (`showdown`, `gemgrab`, `blitz`) из `ARENA_LAYOUTS` и разрешение коллизий круг-стена. |
 | `src/combat/` | Типы и интерфейсы боевой системы (`CombatTypes.ts`) под перенос снарядов, ульт, пассивок и статус-эффектов на Этапе 2. |
 | `src/ai/` | Интерфейсы и каркас ИИ ботов (`BotController.ts`) под перенос тактического поведения на Этапе 2/3. |
@@ -38,7 +38,7 @@
   - Fresnel Rim Light (`uRimColor`, `uRimPower`, `uRimStrength`).
   - `uHitFlash` (`0..1`) для вспышки урона и HDR emissive (`uEmissiveColor * uEmissiveIntensity`).
 - **Inverted-Hull Outline (`outline.vert.glsl` / `outline.frag.glsl`)**:
-  - Цвет `#10182B`, рендер `THREE.BackSide`, автоматическая компенсация толщины по расстоянию до камеры (`uDistanceCompensation`).
+  - Цвет `#10182B`, рендер `THREE.BackSide`, автоматическая компенсация толщины по расстоянию до камеры (`uDistanceCompensation`) и поддержка усреднённых сглаженных нормалей (`aSmoothNormal` / `USE_SMOOTH_NORMAL`) для бесшовного контура без разрывов на рёбрах.
 - **PostFX (`PostFX.ts`)**:
   - Использует компактный `three/examples/jsm/postprocessing/*` (`EffectComposer` с `HalfFloatType` таргетом + `RenderPass` + `UnrealBloomPass` с порогом `>= 1.0` + `OutputPass` + кастомный `gradeVignette` `ShaderPass`).
   - Обычная toon-геометрия ограничена `< 0.96`, поэтому **Selective Bloom** загорается только на HDR-emissive элементах (оружие, кольца подиума, трамплины, частицы `VfxManager`).

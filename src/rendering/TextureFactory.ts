@@ -298,6 +298,91 @@ export class TextureFactory {
     });
   }
 
+  static createTelnyashkaTexture(baseHex: number, stripeHex: number): THREE.CanvasTexture {
+    return this.getCached(`telnyashka_${baseHex}_${stripeHex}`, () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d')!;
+      const baseCol = `#${baseHex.toString(16).padStart(6, '0')}`;
+      const stripeCol = `#${stripeHex.toString(16).padStart(6, '0')}`;
+
+      ctx.fillStyle = baseCol;
+      ctx.fillRect(0, 0, 256, 256);
+
+      const bandCount = 8;
+      const bandH = 256 / bandCount;
+      ctx.fillStyle = stripeCol;
+      for (let i = 0; i < bandCount; i += 2) {
+        ctx.fillRect(0, i * bandH, 256, bandH);
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    });
+  }
+
+  static createTaxiCheckerTexture(baseHex: number, checkerHex: number): THREE.CanvasTexture {
+    return this.getCached(`taxi_checker_${baseHex}_${checkerHex}`, () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d')!;
+      const baseCol = `#${baseHex.toString(16).padStart(6, '0')}`;
+      const checkerCol = `#${checkerHex.toString(16).padStart(6, '0')}`;
+
+      ctx.fillStyle = baseCol;
+      ctx.fillRect(0, 0, 256, 256);
+
+      const cell = 32;
+      const bandTop = 96;
+      ctx.fillStyle = checkerCol;
+      for (let row = 0; row < 2; row++) {
+        for (let col = 0; col < 8; col++) {
+          if ((row + col) % 2 === 0) {
+            ctx.fillRect(col * cell, bandTop + row * cell, cell, cell);
+          }
+        }
+      }
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    });
+  }
+
+  static createTracksuitTexture(baseHex: number, stripeHex: number): THREE.CanvasTexture {
+    return this.getCached(`tracksuit_${baseHex}_${stripeHex}`, () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 256;
+      canvas.height = 256;
+      const ctx = canvas.getContext('2d')!;
+      const baseCol = `#${baseHex.toString(16).padStart(6, '0')}`;
+      const stripeCol = `#${stripeHex.toString(16).padStart(6, '0')}`;
+
+      ctx.fillStyle = baseCol;
+      ctx.fillRect(0, 0, 256, 256);
+
+      // Twin side/sleeve stripes along U around 0.25 and 0.75 plus collar trim
+      ctx.fillStyle = stripeCol;
+      ctx.fillRect(54, 0, 12, 256);
+      ctx.fillRect(74, 0, 12, 256);
+      ctx.fillRect(170, 0, 12, 256);
+      ctx.fillRect(190, 0, 12, 256);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    });
+  }
+
   static disposeAll(): void {
     for (const tex of this.cache.values()) {
       tex.dispose();
