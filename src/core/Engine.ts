@@ -77,7 +77,8 @@ export class Engine {
     this.renderer.outputColorSpace = THREE.SRGBColorSpace;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
     this.renderer.toneMappingExposure = 1.04;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    // r187: PCFSoftShadowMap was removed; PCFShadowMap = Vogel-disk PCF honouring shadow.radius
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.shadowMap.enabled = initialProfile.shadows;
     this.renderer.shadowMap.autoUpdate = initialProfile.shadows;
     this.renderer.setPixelRatio(dpr);

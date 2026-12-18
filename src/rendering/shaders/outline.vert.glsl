@@ -10,6 +10,13 @@ uniform float uDistanceCompensation;
 uniform float uReferenceDistance;
 uniform float uMinScale;
 uniform float uMaxScale;
+// Far-distance adaptive fade: beyond uFadeStart the hull thins toward uFarThicknessScale and
+// the ink colour dissolves into the air (frag), so distant props never turn into dark mush.
+uniform float uFadeStart;
+uniform float uFadeEnd;
+uniform float uFarThicknessScale;
+
+varying float vOutlineFade;
 
 void main() {
   #ifdef USE_SMOOTH_NORMAL
@@ -27,6 +34,10 @@ void main() {
   float camDist = distance(cameraPosition, worldOrigin.xyz);
   float distScale = clamp(camDist / max(0.1, uReferenceDistance), uMinScale, uMaxScale);
   float thickness = uOutlineThickness * mix(1.0, distScale, clamp(uDistanceCompensation, 0.0, 1.0));
+
+  float fade = smoothstep(uFadeStart, max(uFadeStart + 0.01, uFadeEnd), camDist);
+  vOutlineFade = fade;
+  thickness *= mix(1.0, clamp(uFarThicknessScale, 0.0, 1.0), fade);
 
   vec3 extruded = position + extrudeDir * thickness;
   #ifdef USE_INSTANCING

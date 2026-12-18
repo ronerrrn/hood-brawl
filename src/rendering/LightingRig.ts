@@ -1,6 +1,8 @@
 import * as THREE from 'three';
 import type { QualityProfile } from '../core/QualityManager';
 import type { ArenaTheme } from '../data';
+import type { GradeAtmosphere } from './PostFX';
+import { setThemeOutlineColor } from './ToonMaterials';
 
 export type LightingPreset = 'lobby' | 'battle';
 
@@ -16,52 +18,89 @@ export interface ArenaLightPalette {
   rimIntensity: number;
   fogColor: number;
   fogDensity: number;
+  /** Theme ink for default outlines (warm plum / violet / cobalt instead of flat navy). */
+  outlineColor: number;
+  /** PostFX split-toning + tinted vignette mood. */
+  grade: GradeAtmosphere;
 }
 
 export const ARENA_LIGHT_PALETTES: Record<ArenaTheme, ArenaLightPalette> = {
-  // Golden Hour warm sunset
+  // Golden Hour: warm peach-gold hazy horizon, contrasting soft-lilac shadows, sunset contre-jour rim
   courtyard: {
-    keyColor: 0xffdfad,
-    shadowTint: 0x473c73,
-    rimColor: 0xfdba74,
-    hemiSky: 0xffc078,
-    hemiGround: 0x2e264d,
+    keyColor: 0xffdca6,
+    shadowTint: 0x5c4b9c,
+    rimColor: 0xffa36b,
+    hemiSky: 0xffc98a,
+    hemiGround: 0xa66e7a,
     hemiIntensity: 0.72,
     sunIntensity: 1.42,
     sunOffset: [34, 48, 28],
     rimIntensity: 0.88,
-    fogColor: 0x2a1f3d,
-    fogDensity: 0.0044
+    fogColor: 0xc27e62,
+    fogDensity: 0.0048,
+    outlineColor: 0x221634,
+    grade: {
+      shadowTone: 0x8278d4,
+      highlightTone: 0xffcfa0,
+      vignetteColor: 0xc98b9e,
+      splitStrength: 0.18
+    }
   },
-  // Rich purple-amethyst twilight + warm lanterns
+  // Amethyst Twilight: deep lavender-indigo air, readable warm lantern counter-accent
   mine: {
-    keyColor: 0xf5dcff,
-    shadowTint: 0x35256e,
-    rimColor: 0xe879f9,
-    hemiSky: 0xc084fc,
-    hemiGround: 0x1d133d,
-    hemiIntensity: 0.68,
-    sunIntensity: 1.32,
+    keyColor: 0xfadcf0,
+    shadowTint: 0x3d2c82,
+    rimColor: 0xffa85c,
+    hemiSky: 0xb89eff,
+    hemiGround: 0x623d78,
+    hemiIntensity: 0.72,
+    sunIntensity: 1.34,
     sunOffset: [26, 54, 30],
     rimIntensity: 0.94,
-    fogColor: 0x1b123a,
-    fogDensity: 0.0048
+    fogColor: 0x483886,
+    fogDensity: 0.0052,
+    outlineColor: 0x1b1633,
+    grade: {
+      shadowTone: 0x766ee0,
+      highlightTone: 0xffc694,
+      vignetteColor: 0x9482d0,
+      splitStrength: 0.2
+    }
   },
-  // Bright vibrant Blue Hour (NOT darkness!)
+  // Bright Blue Hour: clean azure-cobalt air, warm storefront / garage reflections
   auto: {
-    keyColor: 0xe6f2ff,
-    shadowTint: 0x304582,
-    rimColor: 0x38bdf8,
-    hemiSky: 0x7dd3fc,
-    hemiGround: 0x1e335c,
-    hemiIntensity: 0.82,
+    keyColor: 0xeaf4ff,
+    shadowTint: 0x34509a,
+    rimColor: 0xffbc78,
+    hemiSky: 0x90dcff,
+    hemiGround: 0x566294,
+    hemiIntensity: 0.8,
     sunIntensity: 1.45,
     sunOffset: [24, 58, 34],
     rimIntensity: 0.96,
-    fogColor: 0x162a52,
-    fogDensity: 0.0040
+    fogColor: 0x3b76c2,
+    fogDensity: 0.0045,
+    outlineColor: 0x142038,
+    grade: {
+      shadowTone: 0x6c92e6,
+      highlightTone: 0xffd2a0,
+      vignetteColor: 0x82a4dc,
+      splitStrength: 0.18
+    }
   }
 };
+
+/** Golden-sunset lobby showcase mood. */
+export const LOBBY_OUTLINE_COLOR = 0x1f1838;
+export const LOBBY_GRADE_ATMOSPHERE: GradeAtmosphere = {
+  shadowTone: 0x7a7cd6,
+  highlightTone: 0xffcfa0,
+  vignetteColor: 0x967ab8,
+  splitStrength: 0.16
+};
+
+const BATTLE_SHADOW_HALF_EXTENT = 40;
+const LOBBY_SHADOW_HALF_EXTENT = 4.5;
 
 interface FlashLightSlot {
   light: THREE.PointLight;
@@ -97,26 +136,23 @@ export class LightingRig {
     scene.add(this.hemiLight);
 
     this.sunLight = new THREE.DirectionalLight(0xffe6c2, preset === 'lobby' ? 1.32 : 1.38);
+    const halfExtent = preset === 'lobby' ? LOBBY_SHADOW_HALF_EXTENT : BATTLE_SHADOW_HALF_EXTENT;
     if (preset === 'lobby') {
       this.sunLight.position.set(5.5, 9.5, 7.5);
       this.sunLight.shadow.camera.near = 1;
       this.sunLight.shadow.camera.far = 26;
-      this.sunLight.shadow.camera.left = -4.5;
-      this.sunLight.shadow.camera.right = 4.5;
-      this.sunLight.shadow.camera.top = 4.5;
-      this.sunLight.shadow.camera.bottom = -4.5;
     } else {
+      // Tighter ortho frustum (follows the player) => ~25% more shadow texel density vs ±48
       this.sunLight.position.copy(this.sunOffset);
       this.sunLight.shadow.camera.near = 10;
       this.sunLight.shadow.camera.far = 150;
-      this.sunLight.shadow.camera.left = -48;
-      this.sunLight.shadow.camera.right = 48;
-      this.sunLight.shadow.camera.top = 48;
-      this.sunLight.shadow.camera.bottom = -48;
     }
-    this.sunLight.shadow.bias = -0.0007;
-    this.sunLight.shadow.normalBias = 0.025;
+    this.sunLight.shadow.camera.left = -halfExtent;
+    this.sunLight.shadow.camera.right = halfExtent;
+    this.sunLight.shadow.camera.top = halfExtent;
+    this.sunLight.shadow.camera.bottom = -halfExtent;
     this.sunLight.shadow.mapSize.set(2048, 2048);
+    this.configureShadowFiltering(2048);
     scene.add(this.sunLight);
     scene.add(this.sunLight.target);
 
@@ -162,7 +198,33 @@ export class LightingRig {
 
     scene.background = new THREE.Color(p.fogColor);
     scene.fog = new THREE.FogExp2(p.fogColor, p.fogDensity);
+
+    setThemeOutlineColor(p.outlineColor);
+    scene.userData.gradeAtmosphere = p.grade;
     return p;
+  }
+
+  /** Lobby showcase mood: theme ink + PostFX grade (call on lobby enter to undo arena theming). */
+  applyLobbyAtmosphere(scene: THREE.Scene): void {
+    setThemeOutlineColor(LOBBY_OUTLINE_COLOR);
+    scene.userData.gradeAtmosphere = LOBBY_GRADE_ATMOSPHERE;
+  }
+
+  /**
+   * Texel-size aware PCF filtering: radius / bias / normalBias scale with the world size of one
+   * shadow texel, so both 2048 (High) and 1024 (Medium) maps stay soft, acne-free and saw-free.
+   */
+  private configureShadowFiltering(mapSize: number): void {
+    const cam = this.sunLight.shadow.camera;
+    const texelWorld = (cam.right - cam.left) / Math.max(1, mapSize);
+    const depthRange = Math.max(1, cam.far - cam.near);
+    const shadow = this.sunLight.shadow;
+    // Vogel-disk PCF radius in texels (three r187 PCFShadowMap honours shadow.radius)
+    shadow.radius = mapSize >= 2048 ? 2.6 : 1.9;
+    // ~1 texel of normal offset kills acne on curved toon bodies without peter-panning / leaks
+    shadow.normalBias = Math.max(texelWorld * 1.0, 0.012);
+    // Small constant depth bias (~0.8 texel in world units) for flat floors at grazing sun
+    shadow.bias = -(texelWorld * 0.8) / depthRange;
   }
 
   setAccentColor(hex: number): void {
@@ -184,6 +246,7 @@ export class LightingRig {
           this.sunLight.shadow.map = null;
         }
       }
+      this.configureShadowFiltering(targetSize);
       this.sunLight.shadow.needsUpdate = true;
     }
 

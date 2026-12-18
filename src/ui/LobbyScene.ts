@@ -58,13 +58,14 @@ export class LobbyScene implements ISceneController {
     this.lightingRig = new LightingRig(this.scene, 'lobby');
     // Warm golden-sunset lobby lighting tuning
     this.lightingRig.hemiLight.color.setHex(0xffcb8c);
-    this.lightingRig.hemiLight.groundColor.setHex(0x232048);
+    this.lightingRig.hemiLight.groundColor.setHex(0x3a2d58);
     this.lightingRig.hemiLight.intensity = 0.72;
     this.lightingRig.sunLight.color.setHex(0xffe1b0);
     this.lightingRig.sunLight.intensity = 1.42;
     this.lightingRig.keyColor.setHex(0xffe6bd);
     this.lightingRig.shadowTint.setHex(0x362f6b);
     this.lightingRig.rimColor.setHex(0xffa964);
+    this.lightingRig.applyLobbyAtmosphere(this.scene);
 
     this.diorama = new LobbyDiorama(0x2bd2ff);
     this.scene.add(this.diorama.root);
@@ -158,6 +159,8 @@ export class LobbyScene implements ISceneController {
   }
 
   onEnter(payload?: SceneEnterPayload): void {
+    // Restore lobby ink + grade mood (battle arenas re-theme the shared outline colour)
+    this.lightingRig.applyLobbyAtmosphere(this.scene);
     this.battleTransitionActive = false;
     this.battleTransitionProgress = 0;
     this.battleTransitionCallback = null;

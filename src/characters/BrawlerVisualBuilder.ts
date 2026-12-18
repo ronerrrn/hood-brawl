@@ -50,6 +50,7 @@ export interface BrawlerPalette {
       specularPower?: number;
       rimStrength?: number;
       opacity?: number;
+      surfaceHardness?: number;
     }
   ) => THREE.ShaderMaterial;
 }
@@ -397,6 +398,7 @@ function createBrawlerPalette(
       emissiveIntensity: opts.emissiveIntensity ?? 0.0,
       specularStrength: opts.specularStrength ?? 0.34,
       specularPower: opts.specularPower ?? 46,
+      surfaceHardness: opts.surfaceHardness,
       rimColor: rim.color,
       rimStrength: opts.rimStrength ?? rim.strength,
       opacity: opts.opacity ?? 1.0,
@@ -436,20 +438,21 @@ function createBrawlerPalette(
     hat: createCustomToon(skin.hat || 0x1e293b, { specularStrength: 0.38 }),
     accent: createCustomToon(skin.accent || 0xfbbf24, { specularStrength: 0.42 }),
     shoe: createCustomToon(skin.shoe || 0xffffff, { specularStrength: 0.35 }),
-    sole: createCustomToon(0x0f172a, { specularStrength: 0.14 }),
-    skin: createCustomToon(0xffcda0, { specularStrength: 0.14, rimStrength: rim.strength * 0.75 }),
-    pants: createCustomToon(pantsColor, { specularStrength: 0.22 }),
+    sole: createCustomToon(0x0f172a, { specularStrength: 0.14, surfaceHardness: 0.2 }),
+    skin: createCustomToon(0xffcda0, { specularStrength: 0.14, rimStrength: rim.strength * 0.75, surfaceHardness: 0.0 }),
+    pants: createCustomToon(pantsColor, { specularStrength: 0.22, surfaceHardness: 0.1 }),
     dark: createCustomToon(0x111827, { specularStrength: 0.42 }),
-    metal: createCustomToon(0xdbe4f0, { specularStrength: 0.76, specularPower: 64 }),
+    metal: createCustomToon(0xdbe4f0, { specularStrength: 0.76, specularPower: 64, surfaceHardness: 1.0 }),
     gold: createCustomToon(0xfacc15, {
       emissiveColor: 0xf59e0b,
       emissiveIntensity: 0.24,
       specularStrength: 0.78,
-      specularPower: 64
+      specularPower: 64,
+      surfaceHardness: 0.92
     }),
-    wood: createCustomToon(0x854d0e, { specularStrength: 0.22 }),
-    eyeWhite: createCustomToon(0xffffff, { specularStrength: 0.52, rimStrength: 0.1 }),
-    eyePupil: createCustomToon(0x0f172a, { specularStrength: 0.7, rimStrength: 0.05 }),
+    wood: createCustomToon(0x854d0e, { specularStrength: 0.22, surfaceHardness: 0.08 }),
+    eyeWhite: createCustomToon(0xffffff, { specularStrength: 0.52, rimStrength: 0.1, surfaceHardness: 0.8 }),
+    eyePupil: createCustomToon(0x0f172a, { specularStrength: 0.7, rimStrength: 0.05, surfaceHardness: 0.95 }),
     emissiveAccent: createCustomToon(emissiveHex, {
       emissiveColor: emissiveHex,
       emissiveIntensity: 1.45,

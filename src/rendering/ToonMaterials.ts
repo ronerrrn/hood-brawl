@@ -23,6 +23,16 @@ export interface ToonMaterialOptions {
   specularPower?: number;
   specularThreshold?: number;
   specularStrength?: number;
+  /**
+   * 0 = soft skin / cloth / wood (wide painterly terminator, broad soft highlight),
+   * 1 = metal / glass / blades / eyes (razor terminator, crisp hot cartoon glint + chrome band).
+   * When omitted it is derived from specularPower / specularStrength.
+   */
+  surfaceHardness?: number;
+  /** Subtle screen-space halftone accent inside the shadow zone (default 0.16, 0 disables). */
+  halftoneStrength?: number;
+  /** Sky / ground hemisphere bounce fill (default 0.38, 0 disables). */
+  bounceStrength?: number;
   emissiveColor?: THREE.ColorRepresentation;
   emissiveIntensity?: number;
   hitFlash?: number;
@@ -43,6 +53,14 @@ export interface OutlineMaterialOptions {
   transparent?: boolean;
   useSmoothNormal?: boolean;
   outlineMaterial?: THREE.ShaderMaterial;
+  /** Camera distance where the far-fade begins (default 44). */
+  fadeStart?: number;
+  /** Camera distance where the far-fade is complete (default 96). */
+  fadeEnd?: number;
+  /** Thickness multiplier at full far-fade (default 0.42). */
+  farThicknessScale?: number;
+  /** How much far ink dissolves into the fog / air colour (default 0.6). */
+  farColorBlend?: number;
 }
 
 export interface ToonUniformSet {
@@ -65,9 +83,27 @@ export interface ToonUniformSet {
   uSpecularPower: THREE.IUniform<number>;
   uSpecularThreshold: THREE.IUniform<number>;
   uSpecularStrength: THREE.IUniform<number>;
+  uSurfaceHardness: THREE.IUniform<number>;
+  uHalftoneStrength: THREE.IUniform<number>;
+  uBounceStrength: THREE.IUniform<number>;
   uHitFlash: THREE.IUniform<number>;
   uEmissiveColor: THREE.IUniform<THREE.Color>;
   uEmissiveIntensity: THREE.IUniform<number>;
+  uOpacity: THREE.IUniform<number>;
+}
+
+export interface OutlineUniformSet {
+  [uniform: string]: THREE.IUniform<unknown>;
+  uOutlineColor: THREE.IUniform<THREE.Color>;
+  uOutlineThickness: THREE.IUniform<number>;
+  uDistanceCompensation: THREE.IUniform<number>;
+  uReferenceDistance: THREE.IUniform<number>;
+  uMinScale: THREE.IUniform<number>;
+  uMaxScale: THREE.IUniform<number>;
+  uFadeStart: THREE.IUniform<number>;
+  uFadeEnd: THREE.IUniform<number>;
+  uFarThicknessScale: THREE.IUniform<number>;
+  uFarColorBlend: THREE.IUniform<number>;
   uOpacity: THREE.IUniform<number>;
 }
 
@@ -75,6 +111,33 @@ const DEFAULT_OUTLINE_HEX = 0x10182b;
 const DEFAULT_SHADOW_TINT_HEX = 0x2b3266;
 const DEFAULT_KEY_COLOR_HEX = 0xffe6c2;
 const DEFAULT_RIM_COLOR_HEX = 0x7dd3fc;
+
+/**
+ * Shared, theme-driven ink colour. Every outline created with the default ink (no colour or the
+ * legacy #10182B) references this single Color instance as its uniform value, so one call to
+ * `setThemeOutlineColor` re-inks the whole scene (incl. outlines created later) for free.
+ * Custom-coloured outlines (gems, crystals...) keep their own colour.
+ */
+const THEME_OUTLINE_COLOR = new THREE.Color(DEFAULT_OUTLINE_HEX);
+
+export function setThemeOutlineColor(color: THREE.ColorRepresentation): void {
+  THEME_OUTLINE_COLOR.set(color);
+}
+
+export function getThemeOutlineColor(): THREE.Color {
+  return THEME_OUTLINE_COLOR;
+}
+
+function clamp01(v: number): number {
+  return Math.max(0, Math.min(1, v));
+}
+
+/** Heuristic hardness from legacy specular params: tight & strong highlight => hard surface. */
+function deriveSurfaceHardness(specularPower: number, specularStrength: number): number {
+  const p = clamp01((specularPower - 36) / 32);
+  const s = clamp01((specularStrength - 0.22) / 0.48);
+  return clamp01(s * 0.68 + p * 0.32);
+}
 
 let fallbackWhiteTex: THREE.DataTexture | null = null;
 
@@ -112,6 +175,12 @@ export function createToonMaterial(options: ToonMaterialOptions): THREE.ShaderMa
       ? new THREE.Vector2(options.map.offset.x || 0, options.map.offset.y || 0)
       : new THREE.Vector2(0, 0);
 
+  const specularPower = options.specularPower ?? 48.0;
+  const specularStrength = options.specularStrength ?? 0.34;
+  const surfaceHardness = clamp01(
+    options.surfaceHardness ?? deriveSurfaceHardness(specularPower, specularStrength)
+  );
+
   const customUniforms: ToonUniformSet = {
     uBaseColor: { value: baseColor },
     uMap: { value: options.map ?? getFallbackWhiteTexture() },
@@ -128,9 +197,12 @@ export function createToonMaterial(options: ToonMaterialOptions): THREE.ShaderMa
     uRimPower: { value: options.rimPower ?? 2.8 },
     uRimStrength: { value: options.rimStrength ?? 0.38 },
     uSpecularColor: { value: specularColor },
-    uSpecularPower: { value: options.specularPower ?? 48.0 },
+    uSpecularPower: { value: specularPower },
     uSpecularThreshold: { value: options.specularThreshold ?? 0.52 },
-    uSpecularStrength: { value: options.specularStrength ?? 0.34 },
+    uSpecularStrength: { value: specularStrength },
+    uSurfaceHardness: { value: surfaceHardness },
+    uHalftoneStrength: { value: options.halftoneStrength ?? 0.16 },
+    uBounceStrength: { value: options.bounceStrength ?? 0.38 },
     uHitFlash: { value: options.hitFlash ?? 0.0 },
     uEmissiveColor: { value: emissiveColor },
     uEmissiveIntensity: { value: options.emissiveIntensity ?? 0.0 },
@@ -143,29 +215,10 @@ export function createToonMaterial(options: ToonMaterialOptions): THREE.ShaderMa
     customUniforms
   ]);
 
-  // Preserve exact object references for fast uniform mutation
-  mergedUniforms.uBaseColor = customUniforms.uBaseColor;
-  mergedUniforms.uMap = customUniforms.uMap;
-  mergedUniforms.uUseMap = customUniforms.uUseMap;
-  mergedUniforms.uUvRepeat = customUniforms.uUvRepeat;
-  mergedUniforms.uUvOffset = customUniforms.uUvOffset;
-  mergedUniforms.uKeyDir = customUniforms.uKeyDir;
-  mergedUniforms.uKeyColor = customUniforms.uKeyColor;
-  mergedUniforms.uShadowTint = customUniforms.uShadowTint;
-  mergedUniforms.uRampLow = customUniforms.uRampLow;
-  mergedUniforms.uRampHigh = customUniforms.uRampHigh;
-  mergedUniforms.uRampSoftness = customUniforms.uRampSoftness;
-  mergedUniforms.uRimColor = customUniforms.uRimColor;
-  mergedUniforms.uRimPower = customUniforms.uRimPower;
-  mergedUniforms.uRimStrength = customUniforms.uRimStrength;
-  mergedUniforms.uSpecularColor = customUniforms.uSpecularColor;
-  mergedUniforms.uSpecularPower = customUniforms.uSpecularPower;
-  mergedUniforms.uSpecularThreshold = customUniforms.uSpecularThreshold;
-  mergedUniforms.uSpecularStrength = customUniforms.uSpecularStrength;
-  mergedUniforms.uHitFlash = customUniforms.uHitFlash;
-  mergedUniforms.uEmissiveColor = customUniforms.uEmissiveColor;
-  mergedUniforms.uEmissiveIntensity = customUniforms.uEmissiveIntensity;
-  mergedUniforms.uOpacity = customUniforms.uOpacity;
+  // Preserve exact object references for fast uniform mutation (merge() deep-clones values)
+  for (const key of Object.keys(customUniforms)) {
+    mergedUniforms[key] = customUniforms[key];
+  }
 
   const mat = new THREE.ShaderMaterial({
     vertexShader: toonVert,
@@ -185,40 +238,52 @@ export function createToonMaterial(options: ToonMaterialOptions): THREE.ShaderMa
 }
 
 /**
- * Creates a distance-compensated inverted-hull outline ShaderMaterial (#10182B).
+ * Creates a distance-compensated inverted-hull outline ShaderMaterial.
+ * Default ink (no colour / legacy #10182B) follows the arena theme via `setThemeOutlineColor`;
+ * far outlines thin out and dissolve into the air colour to avoid dark mush at distance.
  */
 export function createOutlineMaterial(options: OutlineMaterialOptions = {}): THREE.ShaderMaterial {
-  const outlineUniforms = {
-    uOutlineColor: { value: new THREE.Color(options.color ?? DEFAULT_OUTLINE_HEX) },
+  const themed =
+    options.color === undefined || new THREE.Color(options.color).getHex() === DEFAULT_OUTLINE_HEX;
+  const transparent = options.transparent ?? false;
+
+  const outlineUniforms: OutlineUniformSet = {
+    // Themed outlines share the single THEME_OUTLINE_COLOR reference
+    uOutlineColor: { value: themed ? THEME_OUTLINE_COLOR : new THREE.Color(options.color) },
     uOutlineThickness: { value: options.thickness ?? 0.052 },
     uDistanceCompensation: { value: options.distanceCompensation ?? 0.72 },
     uReferenceDistance: { value: options.referenceDistance ?? 14.0 },
     uMinScale: { value: options.minScale ?? 0.55 },
     uMaxScale: { value: options.maxScale ?? 2.35 },
+    uFadeStart: { value: options.fadeStart ?? 44.0 },
+    uFadeEnd: { value: options.fadeEnd ?? 96.0 },
+    uFarThicknessScale: { value: options.farThicknessScale ?? 0.42 },
+    uFarColorBlend: { value: options.farColorBlend ?? 0.6 },
     uOpacity: { value: options.opacity ?? 1.0 }
   };
 
   const merged = THREE.UniformsUtils.merge([THREE.UniformsLib.fog, outlineUniforms]);
-  merged.uOutlineColor = outlineUniforms.uOutlineColor;
-  merged.uOutlineThickness = outlineUniforms.uOutlineThickness;
-  merged.uDistanceCompensation = outlineUniforms.uDistanceCompensation;
-  merged.uReferenceDistance = outlineUniforms.uReferenceDistance;
-  merged.uMinScale = outlineUniforms.uMinScale;
-  merged.uMaxScale = outlineUniforms.uMaxScale;
-  merged.uOpacity = outlineUniforms.uOpacity;
+  for (const key of Object.keys(outlineUniforms)) {
+    merged[key] = outlineUniforms[key];
+  }
+
+  const defines: Record<string, string> = {};
+  if (options.useSmoothNormal) defines.USE_SMOOTH_NORMAL = '';
+  if (transparent) defines.OUTLINE_TRANSPARENT = '';
 
   const mat = new THREE.ShaderMaterial({
     vertexShader: outlineVert,
     fragmentShader: outlineFrag,
     uniforms: merged,
-    defines: options.useSmoothNormal ? { USE_SMOOTH_NORMAL: '' } : undefined,
+    defines,
     fog: true,
     side: THREE.BackSide,
-    transparent: options.transparent ?? false,
+    transparent,
     depthWrite: true
   });
 
   mat.userData.isOutlineMaterial = true;
+  mat.userData.themedOutline = themed;
   return mat;
 }
 

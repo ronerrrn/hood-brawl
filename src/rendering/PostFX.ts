@@ -4,38 +4,94 @@ import { RenderPass } from 'three/examples/jsm/postprocessing/RenderPass.js';
 import { UnrealBloomPass } from 'three/examples/jsm/postprocessing/UnrealBloomPass.js';
 import { OutputPass } from 'three/examples/jsm/postprocessing/OutputPass.js';
 import { ShaderPass } from 'three/examples/jsm/postprocessing/ShaderPass.js';
+import { FXAAShader } from 'three/examples/jsm/shaders/FXAAShader.js';
 import type { QualityProfile } from '../core/QualityManager';
 import gradeVignetteVert from './shaders/gradeVignette.vert.glsl?raw';
 import gradeVignetteFrag from './shaders/gradeVignette.frag.glsl?raw';
 
+/**
+ * Per-scene grading mood. Scenes publish it on `scene.userData.gradeAtmosphere`
+ * (see LightingRig.applyArenaTheme / applyLobbyAtmosphere); PostFX picks it up automatically.
+ */
+export interface GradeAtmosphere {
+  /** Cool tint pushed into shadows (split-toning). */
+  shadowTone: THREE.ColorRepresentation;
+  /** Warm tint pushed into highlights (split-toning). */
+  highlightTone: THREE.ColorRepresentation;
+  /** Colour the screen corners sink into (multiplicative, should be mid-bright, never black). */
+  vignetteColor: THREE.ColorRepresentation;
+  /** Split-toning amount (default 0.22). */
+  splitStrength?: number;
+  /** Scene-referred exposure multiplier on top of renderer.toneMappingExposure (default 1.0). */
+  exposure?: number;
+}
+
+const DEFAULT_ATMOSPHERE: Required<GradeAtmosphere> = {
+  shadowTone: 0x7a7cd6,
+  highlightTone: 0xffcfa0,
+  vignetteColor: 0x867ab8,
+  splitStrength: 0.18,
+  exposure: 1.0
+};
+
+const GRADE_SATURATION = 1.09;
+const GRADE_CONTRAST = 1.05;
+const VIGNETTE_INTENSITY = 0.32;
+const VIGNETTE_SOFTNESS = 0.52;
+
+// Ensure FXAA always writes opaque alpha = 1.0 (Medium bypasses gradePass, so transparent
+// meshes / additive bloom could otherwise leave non-unit alpha in the swap buffer).
+const OpaqueFXAAShader = {
+  ...FXAAShader,
+  fragmentShader: FXAAShader.fragmentShader.replace(
+    'gl_FragColor = ApplyFXAA( tDiffuse, resolution.xy, vUv );',
+    'gl_FragColor = vec4( ApplyFXAA( tDiffuse, resolution.xy, vUv ).rgb, 1.0 );'
+  )
+};
+
 const GradeVignetteShader = {
   uniforms: {
     tDiffuse: { value: null },
-    uSaturation: { value: 1.12 },
-    uContrast: { value: 1.05 },
-    uVignetteIntensity: { value: 0.24 },
-    uVignetteSoftness: { value: 0.48 }
+    uExposure: { value: 1.0 },
+    uSaturation: { value: GRADE_SATURATION },
+    uContrast: { value: GRADE_CONTRAST },
+    uShadowTone: { value: new THREE.Color(DEFAULT_ATMOSPHERE.shadowTone) },
+    uHighlightTone: { value: new THREE.Color(DEFAULT_ATMOSPHERE.highlightTone) },
+    uSplitStrength: { value: DEFAULT_ATMOSPHERE.splitStrength },
+    uVignetteIntensity: { value: VIGNETTE_INTENSITY },
+    uVignetteSoftness: { value: VIGNETTE_SOFTNESS },
+    uVignetteColor: { value: new THREE.Color(DEFAULT_ATMOSPHERE.vignetteColor) },
+    uAspect: { value: 1.0 }
   },
   vertexShader: gradeVignetteVert,
   fragmentShader: gradeVignetteFrag
 };
 
 /**
- * Post-processing pipeline built on Three.js JSM EffectComposer:
- * HDR HalfFloat target -> RenderPass -> Selective UnrealBloomPass (threshold >= 1.0)
- * -> OutputPass (ACES + sRGB) -> Color Grade & Soft Vignette ShaderPass.
- * Completely bypassed on Low quality for peak mobile FPS.
+ * HDR post-processing pipeline (Three.js JSM EffectComposer):
+ *
+ *   RenderPass        -> linear HDR HalfFloat target (MSAA on High)
+ *   UnrealBloomPass   -> selective: only HDR emissive / hitFlash (> threshold) blooms
+ *   Grade ShaderPass  -> scene-referred exposure, log contrast, split-toning, vibrance,
+ *                        atmospheric tinted vignette (HDR-safe, no clipping, opaque alpha)
+ *   OutputPass        -> ACES Filmic tone mapping + sRGB transfer (single tone-map point)
+ *   FXAA ShaderPass   -> display-referred AA, only when the target has no MSAA (Medium)
+ *
+ * Completely bypassed on Low quality (direct renderer.render, tone-mapped in-material).
  */
 export class PostFX {
   private readonly renderer: THREE.WebGLRenderer;
   private composer: EffectComposer | null = null;
   private renderPass: RenderPass | null = null;
   private bloomPass: UnrealBloomPass | null = null;
-  private outputPass: OutputPass | null = null;
   private gradePass: ShaderPass | null = null;
+  private outputPass: OutputPass | null = null;
+  private fxaaPass: ShaderPass | null = null;
 
   private activeScene: THREE.Scene | null = null;
   private activeCamera: THREE.Camera | null = null;
+  private appliedAtmosphere: GradeAtmosphere | null = null;
+  private profile: QualityProfile;
   private enabled = true;
   private currentMsaa = -1;
   private width = 1;
@@ -44,6 +100,7 @@ export class PostFX {
 
   constructor(renderer: THREE.WebGLRenderer, initialProfile: QualityProfile) {
     this.renderer = renderer;
+    this.profile = initialProfile;
     this.applyQuality(initialProfile);
   }
 
@@ -61,6 +118,10 @@ export class PostFX {
       Math.max(1, Math.floor(this.height * this.dpr)),
       {
         type: THREE.HalfFloatType,
+        format: THREE.RGBAFormat,
+        colorSpace: THREE.LinearSRGBColorSpace,
+        depthBuffer: true,
+        stencilBuffer: false,
         samples: clampedSamples
       }
     );
@@ -69,23 +130,32 @@ export class PostFX {
     const placeholderCamera = this.activeCamera ?? new THREE.PerspectiveCamera();
 
     this.composer = new EffectComposer(this.renderer, target);
-    this.composer.setPixelRatio(this.dpr);
-    this.composer.setSize(this.width, this.height);
 
     this.renderPass = new RenderPass(placeholderScene, placeholderCamera);
+    this.renderPass.clearAlpha = 1.0;
     this.bloomPass = new UnrealBloomPass(
-      new THREE.Vector2(this.width, this.height),
+      new THREE.Vector2(Math.max(1, Math.floor(this.width * this.dpr)), Math.max(1, Math.floor(this.height * this.dpr))),
       0.44,
       0.36,
       1.0
     );
-    this.outputPass = new OutputPass();
     this.gradePass = new ShaderPass(GradeVignetteShader);
+    this.gradePass.material.blending = THREE.NoBlending;
+    this.outputPass = new OutputPass();
+    this.fxaaPass = new ShaderPass(OpaqueFXAAShader);
+    this.fxaaPass.material.blending = THREE.NoBlending;
 
     this.composer.addPass(this.renderPass);
     this.composer.addPass(this.bloomPass);
-    this.composer.addPass(this.outputPass);
     this.composer.addPass(this.gradePass);
+    this.composer.addPass(this.outputPass);
+    this.composer.addPass(this.fxaaPass);
+
+    this.composer.setPixelRatio(this.dpr);
+    this.composer.setSize(this.width, this.height);
+
+    this.appliedAtmosphere = null;
+    this.updateResolutionUniforms();
   }
 
   setScene(scene: THREE.Scene, camera: THREE.Camera): void {
@@ -95,11 +165,37 @@ export class PostFX {
       this.renderPass.scene = scene;
       this.renderPass.camera = camera;
     }
+    this.syncAtmosphere();
+  }
+
+  /** Explicitly set the grading mood (otherwise read from `scene.userData.gradeAtmosphere`). */
+  setAtmosphere(atmosphere: GradeAtmosphere): void {
+    if (this.activeScene) {
+      this.activeScene.userData.gradeAtmosphere = atmosphere;
+    }
+    this.appliedAtmosphere = null;
+    this.syncAtmosphere();
+  }
+
+  private syncAtmosphere(): void {
+    if (!this.gradePass) return;
+    const atm = (this.activeScene?.userData.gradeAtmosphere as GradeAtmosphere | undefined) ?? DEFAULT_ATMOSPHERE;
+    if (atm === this.appliedAtmosphere) return;
+    this.appliedAtmosphere = atm;
+
+    const u = this.gradePass.uniforms;
+    (u.uShadowTone.value as THREE.Color).set(atm.shadowTone);
+    (u.uHighlightTone.value as THREE.Color).set(atm.highlightTone);
+    (u.uVignetteColor.value as THREE.Color).set(atm.vignetteColor);
+    u.uSplitStrength.value = this.profile.colorGrade ? (atm.splitStrength ?? DEFAULT_ATMOSPHERE.splitStrength) : 0.0;
+    u.uExposure.value = atm.exposure ?? DEFAULT_ATMOSPHERE.exposure;
   }
 
   applyQuality(profile: QualityProfile): void {
+    this.profile = profile;
     this.enabled = profile.postFX;
     if (!profile.postFX) {
+      // Low: zero composer cost, direct render with in-material ACES + sRGB
       this.disposeComposer();
       return;
     }
@@ -115,9 +211,29 @@ export class PostFX {
 
     if (this.gradePass) {
       this.gradePass.enabled = profile.colorGrade || profile.vignette;
-      this.gradePass.uniforms.uSaturation.value = profile.colorGrade ? 1.12 : 1.0;
-      this.gradePass.uniforms.uContrast.value = profile.colorGrade ? 1.05 : 1.0;
-      this.gradePass.uniforms.uVignetteIntensity.value = profile.vignette ? 0.24 : 0.0;
+      const u = this.gradePass.uniforms;
+      u.uSaturation.value = profile.colorGrade ? GRADE_SATURATION : 1.0;
+      u.uContrast.value = profile.colorGrade ? GRADE_CONTRAST : 1.0;
+      u.uVignetteIntensity.value = profile.vignette ? VIGNETTE_INTENSITY : 0.0;
+      u.uVignetteSoftness.value = VIGNETTE_SOFTNESS;
+      this.appliedAtmosphere = null;
+      this.syncAtmosphere();
+    }
+
+    if (this.fxaaPass) {
+      // MSAA target already resolves edges on High; FXAA only where there is no MSAA.
+      this.fxaaPass.enabled = this.currentMsaa === 0;
+    }
+  }
+
+  private updateResolutionUniforms(): void {
+    const pxW = Math.max(1, Math.floor(this.width * this.dpr));
+    const pxH = Math.max(1, Math.floor(this.height * this.dpr));
+    if (this.fxaaPass) {
+      (this.fxaaPass.uniforms.resolution.value as THREE.Vector2).set(1 / pxW, 1 / pxH);
+    }
+    if (this.gradePass) {
+      this.gradePass.uniforms.uAspect.value = this.width / this.height;
     }
   }
 
@@ -129,6 +245,7 @@ export class PostFX {
       this.composer.setPixelRatio(this.dpr);
       this.composer.setSize(this.width, this.height);
     }
+    this.updateResolutionUniforms();
   }
 
   render(): void {
@@ -138,6 +255,7 @@ export class PostFX {
         this.renderPass.scene = this.activeScene;
         this.renderPass.camera = this.activeCamera;
       }
+      this.syncAtmosphere();
       this.composer.render();
     } else {
       this.renderer.render(this.activeScene, this.activeCamera);
@@ -150,12 +268,15 @@ export class PostFX {
       this.composer = null;
     }
     this.bloomPass?.dispose();
-    this.outputPass?.dispose();
     this.gradePass?.dispose();
+    this.outputPass?.dispose();
+    this.fxaaPass?.dispose();
     this.renderPass = null;
     this.bloomPass = null;
-    this.outputPass = null;
     this.gradePass = null;
+    this.outputPass = null;
+    this.fxaaPass = null;
+    this.appliedAtmosphere = null;
     this.currentMsaa = -1;
   }
 
