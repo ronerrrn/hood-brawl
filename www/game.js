@@ -3077,8 +3077,9 @@ class Game3DEngine {
 
         p.bouncesLeft--;
         const hasLyuskaSP = p.owner && p.owner.config.id === 'lyuska' && p.owner.hasStarPower;
-        p.damage = Math.round(p.damage * (hasLyuskaSP ? 1.25 : 1.15));
-        if (hasLyuskaSP) p.speed *= 1.2;
+        const lyuskaSuper = BRAWLERS.lyuska.superStats;
+        p.damage = Math.round(p.damage * (hasLyuskaSP ? lyuskaSuper.bounceDamageMultWithSP : lyuskaSuper.bounceDamageMult));
+        if (hasLyuskaSP) p.speed *= lyuskaSuper.bounceSpeedMultWithSP;
         p.range += 12;
         this.spawnHitImpact(p.mesh.position, 0xec4899, 0.9);
         this.createSparks(p.mesh.position, 0xec4899, 7);
@@ -3094,8 +3095,12 @@ class Game3DEngine {
         if (p.isRocket || p.isLob) {
           const donSP = p.isRocket && p.owner && p.owner.config.id === 'don' && p.owner.hasStarPower;
           const zhoraSP = p.isLob && p.owner && p.owner.config.id === 'zhora' && p.owner.hasStarPower;
-          const blastRadius = p.isLob ? (zhoraSP ? 5.3 : 4.4) : (donSP ? 5.75 : 4.8);
-          const blastDmg = donSP ? Math.round(p.damage * 1.12) : p.damage;
+          const donSuper = BRAWLERS.don.superStats;
+          const zhoraSuper = BRAWLERS.zhora.superStats;
+          const blastRadius = p.isLob
+            ? (zhoraSP ? zhoraSuper.blastRadiusWithSP : zhoraSuper.blastRadius)
+            : (donSP ? donSuper.blastRadiusWithSP : donSuper.blastRadius);
+          const blastDmg = donSP ? Math.round(p.damage * donSuper.blastDamageMultWithSP) : p.damage;
           this.createExplosion(p.mesh.position, blastDmg, p.owner, blastRadius);
         } else if (p.isSteam) {
           this.createSteamParticles(p.mesh.position);
@@ -3115,7 +3120,8 @@ class Game3DEngine {
           if (!box.isBroken && Math.hypot(p.mesh.position.x - box.mesh.position.x, p.mesh.position.z - box.mesh.position.z) < box.radius + p.radius) {
             if (p.isRocket) {
               const donSP = p.owner && p.owner.config.id === 'don' && p.owner.hasStarPower;
-              this.createExplosion(p.mesh.position, donSP ? Math.round(p.damage * 1.12) : p.damage, p.owner, donSP ? 5.75 : 4.8);
+              const donSuper = BRAWLERS.don.superStats;
+              this.createExplosion(p.mesh.position, donSP ? Math.round(p.damage * donSuper.blastDamageMultWithSP) : p.damage, p.owner, donSP ? donSuper.blastRadiusWithSP : donSuper.blastRadius);
             } else {
               box.takeDamage(p.damage, p.owner);
               this.spawnHitImpact(p.mesh.position, 0xfbbf24, 0.95);
@@ -3143,7 +3149,7 @@ class Game3DEngine {
           const isAlly = p.owner && this.gameMode === 'gemgrab' && target.team === p.owner.team;
           if (isAlly) {
             if (p.isPoison && p.owner.hasStarPower && Math.hypot(p.mesh.position.x - target.mesh.position.x, p.mesh.position.z - target.mesh.position.z) < target.radius + p.radius) {
-              const healVal = Math.round(520 * p.owner.powerMult);
+              const healVal = Math.round(BRAWLERS.fedya.starPower.allyHeal * p.owner.powerMult);
               target.hp = Math.min(target.maxHp, target.hp + healVal);
               this.floatingLabels.push(new FloatingLabel3D(this, target.mesh.position, `+${healVal} 💚`, '#22c55e'));
               this.createPoisonParticles(target.mesh.position);
@@ -3157,11 +3163,12 @@ class Game3DEngine {
           if (Math.hypot(p.mesh.position.x - target.mesh.position.x, p.mesh.position.z - target.mesh.position.z) < target.radius + p.radius) {
             if (p.isRocket) {
               const donSP = p.owner && p.owner.config.id === 'don' && p.owner.hasStarPower;
-              this.createExplosion(p.mesh.position, donSP ? Math.round(p.damage * 1.12) : p.damage, p.owner, donSP ? 5.75 : 4.8);
+              const donSuper = BRAWLERS.don.superStats;
+              this.createExplosion(p.mesh.position, donSP ? Math.round(p.damage * donSuper.blastDamageMultWithSP) : p.damage, p.owner, donSP ? donSuper.blastRadiusWithSP : donSuper.blastRadius);
             } else {
               let hitDmg = p.damage;
-              if (p.owner && p.owner.config.id === 'kolyan' && p.owner.hasStarPower && p.distanceTraveled > 20) {
-                hitDmg = Math.round(hitDmg * 1.15);
+              if (p.owner && p.owner.config.id === 'kolyan' && p.owner.hasStarPower && p.distanceTraveled > BRAWLERS.kolyan.starPower.longRangeThreshold) {
+                hitDmg = Math.round(hitDmg * BRAWLERS.kolyan.starPower.longRangeDamageMult);
               }
               if (target.shieldTimer > 0) {
                 this.spawnHitImpact(p.mesh.position, 0x38bdf8, 0.9);
@@ -3172,7 +3179,7 @@ class Game3DEngine {
                 if (p.owner === this.player) this.matchStats.shotsHit++;
                 if (p.owner && p.owner.chargeSuper) {
                   let charge = this.gameMode === 'blitz' ? 1.5 : 1;
-                  if (p.owner.config.id === 'arkasha' && p.owner.hasStarPower) charge *= 1.2;
+                  if (p.owner.config.id === 'arkasha' && p.owner.hasStarPower) charge *= BRAWLERS.arkasha.starPower.chargeMult;
                   p.owner.chargeSuper(charge);
                 }
                 if (p.owner === this.player && window.sound) window.sound.playHit();
@@ -3181,9 +3188,10 @@ class Game3DEngine {
               this.createSparks(p.mesh.position, 0xef4444);
 
               if (p.isPoison) {
-                target.applyPoison(3, Math.round(160 * (p.owner ? p.owner.powerMult : 1)), p.owner);
+                const fedyaSuper = BRAWLERS.fedya.superStats;
+                target.applyPoison(fedyaSuper.poisonTicks, Math.round(fedyaSuper.poisonTickDamage * (p.owner ? p.owner.powerMult : 1)), p.owner);
                 if (p.owner && p.owner.hasStarPower) {
-                  target.slowTimer = Math.max(target.slowTimer, 1.0);
+                  target.slowTimer = Math.max(target.slowTimer, BRAWLERS.fedya.starPower.poisonSlowDuration);
                 }
               }
               if (p.isChain) {
@@ -3472,14 +3480,16 @@ class Game3DEngine {
     if (allLiving.length === 0) return;
 
     const hasSP = owner && owner.config.id === 'arkasha' && owner.hasStarPower;
+    const arkSuper = BRAWLERS.arkasha.superStats;
+    const arkSP = BRAWLERS.arkasha.starPower;
     const mult = owner ? owner.powerMult * (1 + owner.powerCubes * 0.08) : 1;
-    const maxJumps = hasSP ? 3 : 2;
-    const jumpDmgs = [700, 500, 350];
-    const jumpRadii = [11.0, 9.0, 8.0];
+    const maxJumps = hasSP ? arkSuper.chainJumpsWithSP : arkSuper.chainJumps;
+    const jumpDmgs = arkSuper.chainDamages;
+    const jumpRadii = arkSuper.chainRadii;
 
     let curFrom = firstTarget;
     const hitSet = new Set([firstTarget]);
-    if (hasSP) firstTarget.slowTimer = Math.max(firstTarget.slowTimer, 1.2);
+    if (hasSP) firstTarget.slowTimer = Math.max(firstTarget.slowTimer, arkSP.slowDuration);
 
     for (let j = 0; j < maxJumps; j++) {
       let nextTarget = null;
@@ -3496,7 +3506,7 @@ class Game3DEngine {
       hitSet.add(nextTarget);
       this.createChainLightning(curFrom.mesh.position, nextTarget.mesh.position);
       nextTarget.takeDamage(Math.round(jumpDmgs[j] * mult), owner, 'цепной импульс');
-      if (hasSP) nextTarget.slowTimer = Math.max(nextTarget.slowTimer, 1.2);
+      if (hasSP) nextTarget.slowTimer = Math.max(nextTarget.slowTimer, arkSP.slowDuration);
       curFrom = nextTarget;
     }
   }
@@ -4014,7 +4024,7 @@ class Entity3D {
     this.ammo = this.maxAmmo;
     this.reloadSpeed = config.reloadTime;
     if (config.id === 'vasya' && this.hasStarPower) {
-      this.reloadSpeed *= 0.85;
+      this.reloadSpeed *= config.starPower.reloadMult;
     }
     this.reloadTimer = 0;
     this.fireCooldown = 0;
@@ -4127,10 +4137,10 @@ class Entity3D {
 
   getSpeedMultiplier() {
     let m = 1.0;
-    if (this.stealthTimer > 0) m *= 1.35;
-    if (this.steamAuraTimer > 0) m *= 1.4;
+    if (this.stealthTimer > 0) m *= BRAWLERS.senya.superStats.speedMult;
+    if (this.steamAuraTimer > 0) m *= BRAWLERS.vasya.superStats.auraSpeedMult;
     if (this.speedBoostTimer > 0) m *= 1.28;
-    if (this.config.id === 'mishanya' && this.hasStarPower && this.hp < this.maxHp * 0.45) m *= 1.12;
+    if (this.config.id === 'mishanya' && this.hasStarPower && this.hp < this.maxHp * this.config.starPower.hpThreshold) m *= this.config.starPower.speedMult;
     if (this.slowTimer > 0) m *= 0.72;
     return m;
   }
@@ -4391,9 +4401,10 @@ class Entity3D {
 
   onKillEnemy() {
     if (this.config.id === 'senya' && this.hasStarPower && !this.isDead) {
-      this.hp = Math.min(this.maxHp, this.hp + 800);
-      this.speedBoostTimer = Math.max(this.speedBoostTimer, 2.5);
-      this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '💨 +800 HP!', '#a855f7'));
+      const sp = this.config.starPower;
+      this.hp = Math.min(this.maxHp, this.hp + sp.killHeal);
+      this.speedBoostTimer = Math.max(this.speedBoostTimer, sp.killSpeedBoostDuration);
+      this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, `💨 +${sp.killHeal} HP!`, '#a855f7'));
     }
   }
 
@@ -4440,12 +4451,12 @@ class Entity3D {
 
     let finalDamage = this.damage;
     if (this.stealthTimer > 0) {
-      finalDamage = Math.round(this.damage * 1.35);
+      finalDamage = Math.round(this.damage * BRAWLERS.senya.superStats.ambushDamageMult);
       this.stealthTimer = 0;
       this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '💥 ЗАСАДА +35%!', '#a855f7'));
     }
 
-    const spdBonus = (this.config.id === 'kolyan' && this.hasStarPower) ? 1.15 : 1.0;
+    const spdBonus = (this.config.id === 'kolyan' && this.hasStarPower) ? this.config.starPower.speedMult : 1.0;
 
     if (type === 'shotgun') {
       const pellets = 5;
@@ -4510,13 +4521,14 @@ class Entity3D {
             if (t.vx !== undefined) {
               // Только живые бойцы заряжают ульту и получают отталкивание/вампиризм
               this.chargeSuper(this.engine.gameMode === 'blitz' ? 1.5 : 1);
-              const kbForce = this.hasStarPower ? 26 : 20;
+              const kbForce = this.hasStarPower ? this.config.starPower.knockbackForceWithSP : this.config.starPower.knockbackForce;
               t.vx = Math.sin(targetAngle) * kbForce;
               t.vz = Math.cos(targetAngle) * kbForce;
               t.knockbackTimer = 0.14;
               if (this.hasStarPower) {
-                this.hp = Math.min(this.maxHp, this.hp + 220);
-                this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '+220 💚', '#22c55e'));
+                const healAmt = this.config.starPower.hitHeal;
+                this.hp = Math.min(this.maxHp, this.hp + healAmt);
+                this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, `+${healAmt} 💚`, '#22c55e'));
               }
               hitEnemy = true;
             }
@@ -4589,52 +4601,53 @@ class Entity3D {
     pos.y += 1.0;
     const mult = this.powerMult * (1 + this.powerCubes * 0.08);
 
+    const ss = this.config.superStats || {};
     if (id === 'kolyan') {
       this.engine.triggerFlashLight(this.mesh.position, 0x38bdf8, 2.8, 16, 0.25);
-      const bullets = 8;
-      const spread = 0.32;
-      const dmg = Math.round(480 * mult);
-      const spd = this.hasStarPower ? 55 : 48;
+      const bullets = ss.bullets;
+      const spread = ss.spread;
+      const dmg = Math.round(ss.damage * mult);
+      const spd = this.hasStarPower ? ss.speedWithSP : ss.speed;
       for (let i = 0; i < bullets; i++) {
         const a = angle - spread / 2 + (spread / (bullets - 1)) * i;
         this.engine.projectiles.push(new Projectile3D(
-          this.engine, pos, a, dmg, spd, 38, 0.42, 0x38bdf8, this
+          this.engine, pos, a, dmg, spd, ss.range, ss.radius, 0x38bdf8, this
         ));
       }
     } else if (id === 'mishanya') {
       if (window.sound) window.sound.playDash();
       this.dashActive = true;
-      this.dashTimer = 0.42;
-      this.dashSpeed = 48;
+      this.dashTimer = ss.dashDuration;
+      this.dashSpeed = ss.dashSpeed;
       this.dashDirX = Math.sin(angle);
       this.dashDirZ = Math.cos(angle);
-      this.dashDamage = Math.round(900 * mult);
+      this.dashDamage = Math.round(ss.dashDamage * mult);
       this.dashHitSet = new Set();
       this.engine.triggerFlashLight(this.mesh.position, 0xf97316, 2.8, 15, 0.3);
       this.engine.spawnShockwaveRing(this.mesh.position, 4.5, 0xf97316, 0.3);
     } else if (id === 'senya') {
-      this.stealthTimer = 4.0;
+      this.stealthTimer = ss.stealthDuration;
       this.engine.triggerFlashLight(this.mesh.position, 0xa855f7, 2.6, 14, 0.3);
       this.engine.createSparks(this.mesh.position, 0xa855f7, 14);
       this.engine.spawnShockwaveRing(this.mesh.position, 4.0, 0xa855f7, 0.35);
       this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '💨 СКРЫТНОСТЬ +35%', '#a855f7'));
     } else if (id === 'don') {
       this.engine.triggerFlashLight(this.mesh.position, 0xfacc15, 3.0, 18, 0.28);
-      const dmg = Math.round(850 * mult);
-      for (let i = 0; i < 6; i++) {
-        const offsetAngle = angle - 0.45 + (0.9 / 5) * i;
+      const dmg = Math.round(ss.damage * mult);
+      for (let i = 0; i < ss.rockets; i++) {
+        const offsetAngle = angle - 0.45 + (0.9 / (ss.rockets - 1)) * i;
         this.engine.projectiles.push(new Projectile3D(
-          this.engine, pos, offsetAngle, dmg, 26, 32, 0.6, 0xfde047, this, true, 'rocket'
+          this.engine, pos, offsetAngle, dmg, ss.speed, ss.range, ss.radius, 0xfde047, this, true, 'rocket'
         ));
       }
     } else if (id === 'vasya') {
       this.engine.triggerFlashLight(this.mesh.position, 0x06b6d4, 2.8, 16, 0.3);
-      this.steamAuraTimer = this.hasStarPower ? 4.7 : 3.5;
-      const dmg = Math.round(420 * mult);
-      for (let i = 0; i < 14; i++) {
-        const a = (i / 14) * Math.PI * 2;
+      this.steamAuraTimer = this.hasStarPower ? ss.auraDurationWithSP : ss.auraDuration;
+      const dmg = Math.round(ss.damage * mult);
+      for (let i = 0; i < ss.jets; i++) {
+        const a = (i / ss.jets) * Math.PI * 2;
         const p = new Projectile3D(
-          this.engine, pos, a, dmg, 32, 22, 0.6, 0x06b6d4, this, false, 'steam'
+          this.engine, pos, a, dmg, ss.speed, ss.range, ss.radius, 0x06b6d4, this, false, 'steam'
         );
         p.isSteam = true;
         this.engine.projectiles.push(p);
@@ -4643,11 +4656,11 @@ class Entity3D {
       this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '🌪️ ЧАЙНАЯ БУРЯ!', '#06b6d4'));
     } else if (id === 'zurab') {
       if (window.sound) window.sound.playDash();
-      this.vx = Math.sin(angle) * 32;
-      this.vz = Math.cos(angle) * 32;
+      this.vx = Math.sin(angle) * ss.dashSpeed;
+      this.vz = Math.cos(angle) * ss.dashSpeed;
       this.knockbackTimer = 0.18;
 
-      const fissureDmg = Math.round(1100 * mult);
+      const fissureDmg = Math.round(ss.damage * mult);
       const ownerRef = this;
       const slamAnchor = { fired: false };
       const dummyMesh = new THREE.Object3D();
@@ -4665,8 +4678,8 @@ class Entity3D {
             ownerRef.engine.spawnGroundDecal(ownerRef.mesh.position, 4.2, 0x090b10, 8.0);
             ownerRef.engine.spawnSeismicCrack(ownerRef.mesh.position, 8.2, 0xf97316, 1.8);
             ownerRef.engine.spawnShockwaveRing(ownerRef.mesh.position, 7.5, 0xd97706, 0.35);
-            const fissureLen = 18;
-            const fissureWidth = 3.8;
+            const fissureLen = ss.fissureLength;
+            const fissureWidth = ss.fissureWidth;
             const allTargets = [ownerRef.engine.player, ...ownerRef.engine.bots, ...ownerRef.engine.boxes].filter(e =>
               e && e !== ownerRef && !e.isDead && !e.isBroken && !e.jumpFly &&
               (!ownerRef.engine.gameMode || ownerRef.engine.gameMode !== 'gemgrab' || e.team === undefined || e.team !== ownerRef.team)
@@ -4678,7 +4691,7 @@ class Entity3D {
               const lateral = Math.abs(dx * Math.cos(angle) - dz * Math.sin(angle));
               if (forward > 0 && forward < fissureLen && lateral < fissureWidth) {
                 t.takeDamage(fissureDmg, ownerRef, 'сейсмический раскол');
-                if (t.applyStun) t.applyStun(1.2);
+                if (t.applyStun) t.applyStun(ss.stunDuration);
                 ownerRef.engine.createSparks(t.mesh.position, 0xd97706, 10);
               }
             }
@@ -4688,13 +4701,13 @@ class Entity3D {
       });
     } else if (id === 'lyuska') {
       this.engine.triggerFlashLight(this.mesh.position, 0xec4899, 2.8, 16, 0.28);
-      const dmg = Math.round(750 * mult);
-      for (let i = 0; i < 6; i++) {
-        const a = angle - 0.4 + (0.8 / 5) * i;
+      const dmg = Math.round(ss.damage * mult);
+      for (let i = 0; i < ss.blades; i++) {
+        const a = angle - 0.4 + (0.8 / (ss.blades - 1)) * i;
         const p = new Projectile3D(
-          this.engine, pos, a, dmg, 46, 36, 0.4, 0xec4899, this, false, 'razor'
+          this.engine, pos, a, dmg, ss.speed, ss.range, ss.radius, 0xec4899, this, false, 'razor'
         );
-        p.bouncesLeft = 3;
+        p.bouncesLeft = ss.bounces;
         this.engine.projectiles.push(p);
       }
       this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '✨ КАЛЕЙДОСКОП!', '#ec4899'));
@@ -4704,8 +4717,8 @@ class Entity3D {
       this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '🧪 ПАНАЦЕЯ!', '#10b981'));
     } else if (id === 'zhora') {
       this.engine.triggerFlashLight(this.mesh.position, 0x84cc16, 2.5, 14, 0.28);
-      const trapDmg = Math.round(1000 * mult);
-      const count = this.hasStarPower ? 4 : 3;
+      const trapDmg = Math.round(ss.trapDamage * mult);
+      const count = this.hasStarPower ? ss.trapsWithSP : ss.traps;
       const half = (count - 1) / 2;
       for (let i = 0; i < count; i++) {
         const a = angle + (i - half) * 0.34;
@@ -4717,12 +4730,12 @@ class Entity3D {
         this.engine.traps.push(tr);
       }
       if (this.hasStarPower) {
-        this.speedBoostTimer = Math.max(this.speedBoostTimer, 2.5);
+        this.speedBoostTimer = Math.max(this.speedBoostTimer, ss.speedBoostDurationWithSP);
       }
       this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '🪤 ШИПЫ РАЗЛОЖЕНЫ!', '#84cc16'));
     } else if (id === 'arkasha') {
-      const empRadius = 14;
-      const dmg = Math.round(850 * mult);
+      const empRadius = ss.empRadius;
+      const dmg = Math.round(ss.empDamage * mult);
       const allTargets = [this.engine.player, ...this.engine.bots].filter(e =>
         e && e !== this && !e.isDead && !e.jumpFly &&
         (this.engine.gameMode !== 'gemgrab' || e.team !== this.team)
@@ -4731,7 +4744,7 @@ class Entity3D {
       for (const t of allTargets) {
         if (Math.hypot(this.mesh.position.x - t.mesh.position.x, this.mesh.position.z - t.mesh.position.z) <= empRadius) {
           t.takeDamage(dmg, this, 'глушилка ЭМИ');
-          t.applySilence(3.0);
+          t.applySilence(ss.silenceDuration);
           this.engine.createChainLightning(this.mesh.position, t.mesh.position);
           this.engine.createSparks(t.mesh.position, 0x6366f1, 10);
         }
@@ -4748,8 +4761,8 @@ class Entity3D {
     if (this.isDead || this.shieldTimer > 0) return;
 
     let finalAmt = amount;
-    if (this.config.id === 'mishanya' && this.hasStarPower && this.hp < this.maxHp * 0.45) {
-      finalAmt = Math.round(finalAmt * 0.78);
+    if (this.config.id === 'mishanya' && this.hasStarPower && this.hp < this.maxHp * this.config.starPower.hpThreshold) {
+      finalAmt = Math.round(finalAmt * this.config.starPower.damageTakenMult);
     }
 
     this.hp -= finalAmt;
@@ -5448,7 +5461,7 @@ class GroundTrap3D {
     this.engine = engine;
     this.owner = owner;
     this.radius = 1.8;
-    this.damage = 1000;
+    this.damage = BRAWLERS.zhora.superStats.trapDamage;
     this.duration = 15.0;
     this.isExpired = false;
 
@@ -5504,8 +5517,8 @@ class HealingZone3D {
   constructor(engine, x, z, owner) {
     this.engine = engine;
     this.owner = owner;
-    this.radius = 6.5;
-    this.duration = 5.0;
+    this.radius = BRAWLERS.fedya.superStats.zoneRadius;
+    this.duration = BRAWLERS.fedya.superStats.zoneDuration;
     this.isExpired = false;
     this.tickTimer = 0;
 

@@ -7,7 +7,7 @@ set PATH=%JAVA_HOME%\bin;%ANDROID_HOME%\platform-tools;%PATH%
 
 echo Copying web files to www\...
 if not exist www mkdir www
-for %%F in (index.html style.css game.js ui.js brawlers.js audio.js three.min.js) do (
+for %%F in (index.html style.css game.js ui.js brawlers.config.js brawlers.js audio.js three.min.js) do (
   copy /Y "%%F" "www\%%F" >nul
 )
 

@@ -4,7 +4,10 @@
   "description": "Полностью трехмерная (3D) мобильная экшен-игра в стиле **Brawl Stars** с сочным лобби, сбалансированными классами персонажей, интерактивной 3D-витриной, системой наград и поддержкой управления как с сенсорных экранов, так и с клавиатуры и мыши на ПК.",
   "main": "audio.js",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "dev": "node scripts/dev-server.js",
+    "sim": "node scripts/sim-balance.js",
+    "build:android": "node scripts/build-android.js",
+    "test": "node scripts/sim-balance.js"
   },
   "keywords": [],
   "author": "",
