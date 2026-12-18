@@ -2119,6 +2119,12 @@ body, html {
   background: radial-gradient(circle, rgba(239, 68, 68, 0.35) 0%, rgba(185, 28, 28, 0.5) 100%);
   border-color: rgba(254, 202, 202, 0.8);
   box-shadow: 0 0 12px rgba(239, 68, 68, 0.4);
+  transition: transform 0.12s ease, box-shadow 0.12s ease;
+}
+.attack-base.tap-flash {
+  transform: scale(0.92);
+  border-color: #fde047;
+  box-shadow: 0 0 22px rgba(250, 204, 21, 0.85), inset 0 0 14px rgba(254, 240, 138, 0.45);
 }
 .attack-thumb {
   background: linear-gradient(135deg, #f87171 0%, #dc2626 100%);

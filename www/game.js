@@ -728,6 +728,8 @@ class Game3DEngine {
     this.pickups = [];
     this.gems = [];
     this.floatingLabels = [];
+    this._labelPool = [];
+    this._maxLabelPool = 36;
     this.particles = [];
     this.projectiles = [];
     this.traps = [];
@@ -739,6 +741,10 @@ class Game3DEngine {
     this.player = null;
     this.bots = [];
     this.shakeIntensity = 0;
+    this._baseCamPos = new THREE.Vector3();
+    this._desiredCamPos = new THREE.Vector3();
+    this._sharedLobGeos = null;
+    this.aimLobDots = [];
     this.minimapTimer = 0;
     this.respawnCrateTimer = 0;
     this.showdownFinaleTriggered = false;
@@ -1030,6 +1036,47 @@ class Game3DEngine {
     this.shakeIntensity = Math.min(1.6, Math.max(this.shakeIntensity, amount));
   }
 
+  addScreenShakeNear(pos, amount, maxDist = 42) {
+    if (!this.settings.screenShake || !this.player || !pos) return;
+    const dist = Math.hypot(pos.x - this.player.mesh.position.x, pos.z - this.player.mesh.position.z);
+    if (dist >= maxDist) return;
+    const falloff = 1 - (dist / maxDist);
+    this.addScreenShake(amount * (0.28 + 0.72 * falloff));
+  }
+
+  getSharedLobGeos() {
+    if (!this._sharedLobGeos) {
+      const baseR = BRAWLERS.zhora.superStats.blastRadius || 4.4;
+      const ring = new THREE.RingGeometry(baseR - 0.52, baseR, 32);
+      ring.rotateX(-Math.PI / 2);
+      const fill = new THREE.CircleGeometry(baseR - 0.52, 28);
+      fill.rotateX(-Math.PI / 2);
+      const shadow = new THREE.CircleGeometry(1.15, 16);
+      shadow.rotateX(-Math.PI / 2);
+      this._sharedLobGeos = { baseR, ring, fill, shadow };
+    }
+    return this._sharedLobGeos;
+  }
+
+  spawnFloatingLabel(pos, text, color = '#ef4444', kind = 'normal') {
+    if (!this.scene || !pos) return null;
+    if (!this._labelPool) this._labelPool = [];
+
+    let lbl = null;
+    if (this._labelPool.length > 0) {
+      lbl = this._labelPool.pop();
+    } else if (this.floatingLabels.length >= (this._maxLabelPool || 36)) {
+      // Переиспользуем самый старый активный лейбл вместо спама новыми канвасами
+      lbl = this.floatingLabels.shift();
+    } else {
+      lbl = new FloatingLabel3D(this);
+    }
+
+    lbl.reset(pos, text, color, kind);
+    this.floatingLabels.push(lbl);
+    return lbl;
+  }
+
   togglePause() {
     if (!this.isRunning || this.isGameOver) return;
     this.isPaused = !this.isPaused;
@@ -1086,56 +1133,85 @@ class Game3DEngine {
     if (!this.isRunning || this.isPaused) return;
     if (!this.player || this.player.isDead || this.player.jumpFly) return;
 
-    let nearest = null;
-    let minDist = this.player.bulletRange + 4;
-    const livingEnemies = [this.player, ...this.bots].filter(b =>
-      b && b !== this.player && !b.isDead && (this.gameMode !== 'gemgrab' || b.team !== this.player.team)
-    );
+    const px = this.player.mesh.position.x;
+    const pz = this.player.mesh.position.z;
+    const atkType = this.player.config.attackType;
+    const attackRange = this.player.bulletRange || 20;
+    const bypassWalls = (atkType === 'lob' || atkType === 'ricochet');
 
-    for (const b of livingEnemies) {
+    let nearestLos = null;
+    let minLosDist = Infinity;
+    let nearestAny = null;
+    let minAnyDist = Infinity;
+
+    for (let i = 0; i < this.bots.length; i++) {
+      const b = this.bots[i];
+      if (!b || b.isDead) continue;
+      if (this.gameMode === 'gemgrab' && b.team === this.player.team) continue;
       if (b.stealthTimer > 0) continue;
-      if (b.isInBush && b.poisonTicks <= 0 && b.revealTimer <= 0 && this.player.mesh.position.distanceTo(b.mesh.position) > 8.5) continue;
-      const d = this.player.mesh.position.distanceTo(b.mesh.position);
-      if (d < minDist) {
-        minDist = d;
-        nearest = b;
+
+      const d = Math.hypot(b.mesh.position.x - px, b.mesh.position.z - pz);
+      if (b.isInBush && b.poisonTicks <= 0 && b.revealTimer <= 0 && d > 8.5) continue;
+      if (d > attackRange + (b.radius || 1.35)) continue;
+
+      if (d < minAnyDist) {
+        minAnyDist = d;
+        nearestAny = b;
+      }
+      if (!bypassWalls && d < minLosDist && this.hasLineOfSight(this.player.mesh.position, b.mesh.position)) {
+        minLosDist = d;
+        nearestLos = b;
       }
     }
 
+    const nearest = bypassWalls ? nearestAny : (nearestLos || nearestAny);
+    const nearestDist = bypassWalls ? minAnyDist : (nearestLos ? minLosDist : minAnyDist);
+
     if (nearest) {
-      const dx = nearest.mesh.position.x - this.player.mesh.position.x;
-      const dz = nearest.mesh.position.z - this.player.mesh.position.z;
-      const angle = Math.atan2(dx, dz);
+      const angle = Math.atan2(nearest.mesh.position.x - px, nearest.mesh.position.z - pz);
       this.player.mesh.rotation.y = angle;
-      if (this.player.config.attackType === 'lob') {
-        this.player.fire(angle, Math.max(6, Math.min(this.player.bulletRange, minDist)));
+      if (atkType === 'lob') {
+        this.player.fire(angle, Math.max(6, Math.min(attackRange, nearestDist)));
+      } else {
+        this.player.fire(angle);
+      }
+      return;
+    }
+
+    let nearestBoxLos = null;
+    let minBoxLosDist = Infinity;
+    let nearestBoxAny = null;
+    let minBoxAnyDist = Infinity;
+
+    for (let i = 0; i < this.boxes.length; i++) {
+      const box = this.boxes[i];
+      if (box.isBroken) continue;
+      const d = Math.hypot(box.mesh.position.x - px, box.mesh.position.z - pz);
+      if (d > attackRange + (box.radius || 1.35)) continue;
+
+      if (d < minBoxAnyDist) {
+        minBoxAnyDist = d;
+        nearestBoxAny = box;
+      }
+      if (!bypassWalls && d < minBoxLosDist && this.hasLineOfSight(this.player.mesh.position, box.mesh.position)) {
+        minBoxLosDist = d;
+        nearestBoxLos = box;
+      }
+    }
+
+    const nearestBox = bypassWalls ? nearestBoxAny : (nearestBoxLos || nearestBoxAny);
+    const nearestBoxDist = bypassWalls ? minBoxAnyDist : (nearestBoxLos ? minBoxLosDist : minBoxAnyDist);
+
+    if (nearestBox) {
+      const angle = Math.atan2(nearestBox.mesh.position.x - px, nearestBox.mesh.position.z - pz);
+      this.player.mesh.rotation.y = angle;
+      if (atkType === 'lob') {
+        this.player.fire(angle, Math.max(6, Math.min(attackRange, nearestBoxDist)));
       } else {
         this.player.fire(angle);
       }
     } else {
-      let nearestBox = null;
-      let minBoxDist = 26;
-      for (const box of this.boxes) {
-        if (box.isBroken) continue;
-        const d = this.player.mesh.position.distanceTo(box.mesh.position);
-        if (d < minBoxDist) {
-          minBoxDist = d;
-          nearestBox = box;
-        }
-      }
-      if (nearestBox) {
-        const dx = nearestBox.mesh.position.x - this.player.mesh.position.x;
-        const dz = nearestBox.mesh.position.z - this.player.mesh.position.z;
-        const angle = Math.atan2(dx, dz);
-        this.player.mesh.rotation.y = angle;
-        if (this.player.config.attackType === 'lob') {
-          this.player.fire(angle, Math.max(6, Math.min(this.player.bulletRange, minBoxDist)));
-        } else {
-          this.player.fire(angle);
-        }
-      } else {
-        this.player.fire(this.player.mesh.rotation.y);
-      }
+      this.player.fire(this.player.mesh.rotation.y);
     }
   }
 
@@ -1229,7 +1305,8 @@ class Game3DEngine {
     this.createAimIndicator();
 
     if (this.player) {
-      this.camera.position.copy(this.player.mesh.position).add(this.cameraOffset);
+      this._baseCamPos.copy(this.player.mesh.position).add(this.cameraOffset);
+      this.camera.position.copy(this._baseCamPos);
       this.camera.lookAt(this.player.mesh.position.x, 1.2, this.player.mesh.position.z);
     }
 
@@ -1268,6 +1345,7 @@ class Game3DEngine {
     this.pickups = [];
     this.gems = [];
     this.floatingLabels = [];
+    this._labelPool = [];
     this.particles = [];
     this.projectiles = [];
     this.traps = [];
@@ -1279,6 +1357,13 @@ class Game3DEngine {
     this.player = null;
     this.aimIndicator = null;
     this.aimLobCircle = null;
+    this.aimLobDots = [];
+    if (this._sharedLobGeos) {
+      this._sharedLobGeos.ring.dispose();
+      this._sharedLobGeos.fill.dispose();
+      this._sharedLobGeos.shadow.dispose();
+      this._sharedLobGeos = null;
+    }
     this.ambientMotes = null;
     this._centerCrystals = [];
     this._bushPhase = 0;
@@ -1403,36 +1488,67 @@ class Game3DEngine {
     group.add(lineMesh);
 
     const tipMat = applySRGB(new THREE.MeshBasicMaterial({
-      color: 0xfacc15, transparent: true, opacity: 0.8, depthWrite: false
+      color: 0xfacc15, transparent: true, opacity: 0.85, depthWrite: false
     }));
     const tipMesh = new THREE.Mesh(new THREE.ConeGeometry(0.9, 1.5, 3), tipMat);
     tipMesh.rotation.x = Math.PI / 2;
     group.add(tipMesh);
 
-    // Конус разброса (дробовик / пар / веер монет)
+    // Конус разброса (дробовик / пар / веер монет / 126° дуга Зураба)
     const coneMat = applySRGB(new THREE.MeshBasicMaterial({
       color: 0x38bdf8, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false
     }));
-    const coneMesh = new THREE.Mesh(new THREE.CircleGeometry(1, 20, -0.35, 0.7), coneMat);
+    const coneMesh = new THREE.Mesh(new THREE.CircleGeometry(1, 24, -Math.PI / 2 - 0.35, 0.7), coneMat);
     coneMesh.rotation.x = -Math.PI / 2;
     coneMesh.position.y = 0.09;
     coneMesh.visible = false;
     group.add(coneMesh);
 
-    // Линия второго сегмента для рикошета (Люська)
-    const bounceMat = applySRGB(new THREE.MeshBasicMaterial({
-      color: 0xec4899, transparent: true, opacity: 0.56, side: THREE.DoubleSide, depthWrite: false
+    // Чёткая светящаяся кромка по дуге сектора (Зураб / дробовик / пар)
+    const coneRimMat = applySRGB(new THREE.MeshBasicMaterial({
+      color: 0xd97706, transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false
     }));
-    const bounceLine = new THREE.Mesh(new THREE.PlaneGeometry(0.5, 1), bounceMat);
-    bounceLine.rotation.x = -Math.PI / 2;
+    const coneRim = new THREE.Mesh(new THREE.RingGeometry(0.94, 1.0, 28, 1, -Math.PI / 2 - 0.35, 0.7), coneRimMat);
+    coneRim.rotation.x = -Math.PI / 2;
+    coneRim.position.y = 0.11;
+    coneRim.visible = false;
+    group.add(coneRim);
+
+    // Линия первого рикошета для Люськи (геометрия заранее повернута в XZ, чтобы rotation.y работал точно!)
+    const bounceGeo = new THREE.PlaneGeometry(0.55, 1);
+    bounceGeo.rotateX(-Math.PI / 2);
+    const bounceMat = applySRGB(new THREE.MeshBasicMaterial({
+      color: 0xec4899, transparent: true, opacity: 0.68, side: THREE.DoubleSide, depthWrite: false
+    }));
+    const bounceLine = new THREE.Mesh(bounceGeo, bounceMat);
     bounceLine.visible = false;
     bounceLine.userData.isDynamic = true;
     this.scene.add(bounceLine);
 
+    // Точка отскока на стене и стрелка конца рикошета (переиспользуемые)
+    const bouncePoint = new THREE.Mesh(
+      new THREE.RingGeometry(0.42, 0.88, 16),
+      applySRGB(new THREE.MeshBasicMaterial({ color: 0xfbcfe8, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }))
+    );
+    bouncePoint.rotation.x = -Math.PI / 2;
+    bouncePoint.visible = false;
+    bouncePoint.userData.isDynamic = true;
+    this.scene.add(bouncePoint);
+
+    const bounceTipGeo = new THREE.ConeGeometry(0.68, 1.25, 3);
+    bounceTipGeo.rotateX(Math.PI / 2);
+    const bounceTip = new THREE.Mesh(
+      bounceTipGeo,
+      applySRGB(new THREE.MeshBasicMaterial({ color: 0xfbcfe8, transparent: true, opacity: 0.88, depthWrite: false }))
+    );
+    bounceTip.visible = false;
+    bounceTip.userData.isDynamic = true;
+    this.scene.add(bounceTip);
+
     // Радиус взрыва ракеты Дона Карапуза
     const blastRing = new THREE.Mesh(
-      new THREE.RingGeometry(4.2, 4.8, 28),
-      applySRGB(new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.62, side: THREE.DoubleSide, depthWrite: false }))
+      new THREE.RingGeometry(4.15, 4.65, 28),
+      applySRGB(new THREE.MeshBasicMaterial({ color: 0xef4444, transparent: true, opacity: 0.65, side: THREE.DoubleSide, depthWrite: false }))
     );
     blastRing.rotation.x = -Math.PI / 2;
     blastRing.position.y = 0.11;
@@ -1440,33 +1556,61 @@ class Game3DEngine {
     blastRing.userData.isDynamic = true;
     this.scene.add(blastRing);
 
-    group.userData = { lineMesh, tipMesh, coneMesh, bounceLine, blastRing, isDynamic: true };
+    group.userData = {
+      lineMesh, tipMesh, coneMesh, coneRim,
+      bounceLine, bouncePoint, bounceTip, blastRing,
+      isDynamic: true
+    };
     group.visible = false;
     this.aimIndicator = group;
     this.scene.add(group);
 
-    // Круг падения + дуга точек для артиллерии (Жора)
+    // Круг зоны падения + перекрестие + дуга точек для артиллерии (Жора Бомбила)
+    const lobGeos = this.getSharedLobGeos();
     const lobGrp = new THREE.Group();
-    const lobRing = new THREE.Mesh(
-      new THREE.RingGeometry(3.4, 4.1, 28),
-      applySRGB(new THREE.MeshBasicMaterial({ color: 0x84cc16, transparent: true, opacity: 0.78, side: THREE.DoubleSide, depthWrite: false }))
-    );
-    lobRing.rotation.x = -Math.PI / 2;
+    const lobRingMat = applySRGB(new THREE.MeshBasicMaterial({
+      color: 0x84cc16, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false
+    }));
+    const lobRing = new THREE.Mesh(lobGeos.ring, lobRingMat);
+    lobRing.userData.sharedGeo = true;
     lobRing.position.y = 0.12;
     lobGrp.add(lobRing);
 
-    const lobFill = new THREE.Mesh(
-      new THREE.CircleGeometry(3.4, 24),
-      applySRGB(new THREE.MeshBasicMaterial({ color: 0x84cc16, transparent: true, opacity: 0.2, side: THREE.DoubleSide, depthWrite: false }))
-    );
-    lobFill.rotation.x = -Math.PI / 2;
+    const lobFillMat = applySRGB(new THREE.MeshBasicMaterial({
+      color: 0x84cc16, transparent: true, opacity: 0.22, side: THREE.DoubleSide, depthWrite: false
+    }));
+    const lobFill = new THREE.Mesh(lobGeos.fill, lobFillMat);
+    lobFill.userData.sharedGeo = true;
     lobFill.position.y = 0.1;
     lobGrp.add(lobFill);
 
+    const lobCenterDot = new THREE.Mesh(
+      new THREE.CircleGeometry(0.45, 14),
+      applySRGB(new THREE.MeshBasicMaterial({ color: 0xd9f99d, transparent: true, opacity: 0.9, side: THREE.DoubleSide, depthWrite: false }))
+    );
+    lobCenterDot.rotation.x = -Math.PI / 2;
+    lobCenterDot.position.y = 0.14;
+    lobGrp.add(lobCenterDot);
+
+    lobGrp.userData = { isDynamic: true, lobRing, lobFill, lobRingMat, lobFillMat };
     lobGrp.visible = false;
-    lobGrp.userData.isDynamic = true;
     this.aimLobCircle = lobGrp;
     this.scene.add(lobGrp);
+
+    // Переиспользуемые точки параболической траектории броска покрышки (без аллокаций в кадре)
+    this.aimLobDots = [];
+    const dotGeo = new THREE.SphereGeometry(0.28, 8, 8);
+    const dotMat = applySRGB(new THREE.MeshBasicMaterial({
+      color: 0xa3e635, transparent: true, opacity: 0.78, depthWrite: false
+    }));
+    for (let i = 0; i < 6; i++) {
+      const dot = new THREE.Mesh(dotGeo, dotMat);
+      dot.visible = false;
+      dot.userData.isDynamic = true;
+      dot.userData.sharedGeo = i > 0;
+      this.scene.add(dot);
+      this.aimLobDots.push(dot);
+    }
   }
 
   getPlayerLobDistance() {
@@ -1483,22 +1627,29 @@ class Game3DEngine {
   }
 
   updateAimIndicator() {
-    if (!this.aimIndicator || !this.player || this.player.isDead || this.player.jumpFly) {
+    const hideAll = () => {
       if (this.aimIndicator) {
+        const ud = this.aimIndicator.userData;
         this.aimIndicator.visible = false;
-        this.aimIndicator.userData.bounceLine.visible = false;
-        this.aimIndicator.userData.blastRing.visible = false;
+        ud.bounceLine.visible = false;
+        ud.bouncePoint.visible = false;
+        ud.bounceTip.visible = false;
+        ud.blastRing.visible = false;
       }
       if (this.aimLobCircle) this.aimLobCircle.visible = false;
+      if (this.aimLobDots) {
+        for (let i = 0; i < this.aimLobDots.length; i++) this.aimLobDots[i].visible = false;
+      }
+    };
+
+    if (!this.aimIndicator || !this.player || this.player.isDead || this.player.jumpFly) {
+      hideAll();
       return;
     }
 
     const showAim = this.input.isAiming || this.hasMouseMoved || this.isMouseDown;
     if (!showAim) {
-      this.aimIndicator.visible = false;
-      this.aimIndicator.userData.bounceLine.visible = false;
-      this.aimIndicator.userData.blastRing.visible = false;
-      if (this.aimLobCircle) this.aimLobCircle.visible = false;
+      hideAll();
       return;
     }
 
@@ -1511,39 +1662,80 @@ class Game3DEngine {
     const atkType = this.player.config.attackType;
     const isSuper = this.player.isSuperReady;
     const color = isSuper ? 0xfacc15 : (this.player.config.color || 0x38bdf8);
+    const pulse = 0.5 + 0.5 * Math.sin(performance.now() * 0.01);
 
-    const { lineMesh, tipMesh, coneMesh, bounceLine, blastRing } = this.aimIndicator.userData;
+    const { lineMesh, tipMesh, coneMesh, coneRim, bounceLine, bouncePoint, bounceTip, blastRing } = this.aimIndicator.userData;
     this.aimIndicator.position.set(px, 0, pz);
     this.aimIndicator.rotation.y = angle;
     this.aimIndicator.visible = true;
 
     bounceLine.visible = false;
+    bouncePoint.visible = false;
+    bounceTip.visible = false;
     blastRing.visible = false;
     coneMesh.visible = false;
+    coneRim.visible = false;
     lineMesh.visible = false;
     tipMesh.visible = false;
     if (this.aimLobCircle) this.aimLobCircle.visible = false;
+    if (this.aimLobDots) {
+      for (let i = 0; i < this.aimLobDots.length; i++) this.aimLobDots[i].visible = false;
+    }
 
     if (atkType === 'lob') {
       const targetDist = this.getPlayerLobDistance();
-      this.aimLobCircle.position.set(px + dirX * targetDist, 0, pz + dirZ * targetDist);
+      const tx = Math.max(-88, Math.min(88, px + dirX * targetDist));
+      const tz = Math.max(-88, Math.min(88, pz + dirZ * targetDist));
+      const zhoraSS = BRAWLERS.zhora.superStats;
+      const blastR = this.player.hasStarPower ? zhoraSS.blastRadiusWithSP : zhoraSS.blastRadius;
+      const rScale = blastR / (this._sharedLobGeos ? this._sharedLobGeos.baseR : zhoraSS.blastRadius);
+
+      this.aimLobCircle.position.set(tx, 0, tz);
+      this.aimLobCircle.scale.set(rScale, 1, rScale);
+      const lud = this.aimLobCircle.userData;
+      if (lud.lobRingMat) {
+        setSRGBHex(lud.lobRingMat.color, isSuper ? 0xfacc15 : 0x84cc16);
+        lud.lobRingMat.opacity = 0.68 + pulse * 0.24;
+      }
+      if (lud.lobFillMat) {
+        setSRGBHex(lud.lobFillMat.color, isSuper ? 0xfacc15 : 0x84cc16);
+        lud.lobFillMat.opacity = 0.16 + pulse * 0.10;
+      }
       this.aimLobCircle.visible = true;
-      lineMesh.visible = true;
-      setSRGBHex(lineMesh.material.color, color);
-      lineMesh.scale.set(0.7, targetDist, 1);
-      lineMesh.position.set(0, 0.08, targetDist / 2);
+
+      // Параболическая дуга точек от игрока до центра круга падения
+      const dotCount = this.aimLobDots.length;
+      for (let i = 0; i < dotCount; i++) {
+        const t = (i + 1) / (dotCount + 1);
+        const dot = this.aimLobDots[i];
+        dot.position.set(
+          px + (tx - px) * t,
+          1.0 + Math.sin(t * Math.PI) * 5.6 - t * 0.65,
+          pz + (tz - pz) * t
+        );
+        const ds = 0.72 + Math.sin(t * Math.PI) * 0.45;
+        dot.scale.setScalar(ds);
+        dot.visible = true;
+      }
     } else if (atkType === 'cleave' || atkType === 'shotgun' || atkType === 'steam' || atkType === 'triple') {
-      const spreadAngle = atkType === 'cleave' ? 2.1 : (atkType === 'shotgun' ? 0.62 : (atkType === 'steam' ? 0.5 : 0.56));
+      // 2.2 рад = 126.05° (точно совпадает с fov = 2.2 в Entity3D.fire()!)
+      const spreadAngle = atkType === 'cleave' ? 2.2 : (atkType === 'shotgun' ? 0.62 : (atkType === 'steam' ? 0.5 : 0.56));
       coneMesh.visible = true;
-      const coneKey = `${atkType}_${fullRange}`;
+      coneRim.visible = true;
+      const coneKey = `${atkType}_${fullRange}_${spreadAngle}`;
       if (coneMesh.userData.coneKey !== coneKey) {
         coneMesh.geometry.dispose();
-        coneMesh.geometry = new THREE.CircleGeometry(fullRange, 22, Math.PI / 2 - spreadAngle / 2, spreadAngle);
+        coneMesh.geometry = new THREE.CircleGeometry(fullRange, 28, -Math.PI / 2 - spreadAngle / 2, spreadAngle);
         coneMesh.userData.coneKey = coneKey;
+        coneRim.geometry.dispose();
+        coneRim.geometry = new THREE.RingGeometry(Math.max(0.5, fullRange - 0.38), fullRange, 30, 1, -Math.PI / 2 - spreadAngle / 2, spreadAngle);
       }
       setSRGBHex(coneMesh.material.color, color);
-      coneMesh.material.opacity = isSuper ? 0.30 : 0.22;
+      coneMesh.material.opacity = (atkType === 'cleave' ? 0.24 : 0.20) + (isSuper ? 0.08 : 0) + pulse * 0.04;
       coneMesh.rotation.z = 0;
+      setSRGBHex(coneRim.material.color, isSuper ? 0xfef08a : color);
+      coneRim.material.opacity = 0.62 + pulse * 0.22;
+      coneRim.rotation.z = 0;
     } else {
       const ray = this.castWallRay(px, pz, dirX, dirZ, fullRange);
       const drawLen = Math.max(1.5, ray.dist);
@@ -1561,15 +1753,30 @@ class Game3DEngine {
         blastRing.scale.set(rScale, rScale, 1);
         blastRing.position.set(px + dirX * drawLen, 0.11, pz + dirZ * drawLen);
       } else if (atkType === 'ricochet' && ray.hit && (ray.nx !== 0 || ray.nz !== 0)) {
+        // Отражение вектора от нормали стены + точный предпросмотр первого рикошета
         const refX = ray.nx !== 0 ? -dirX : dirX;
         const refZ = ray.nz !== 0 ? -dirZ : dirZ;
+        const refAngle = Math.atan2(refX, refZ);
         const remDist = Math.min(20, (fullRange - ray.dist) + 12);
         const r2 = this.castWallRay(ray.x, ray.z, refX, refZ, remDist);
-        const len2 = Math.max(1, r2.dist);
+        const len2 = Math.max(1.2, r2.dist);
+
+        bouncePoint.visible = true;
+        bouncePoint.position.set(ray.x, 0.11, ray.z);
+        const bpScale = 0.85 + pulse * 0.25;
+        bouncePoint.scale.set(bpScale, bpScale, 1);
+
         bounceLine.visible = true;
-        bounceLine.scale.set(1, len2, 1);
-        bounceLine.position.set(ray.x + refX * (len2 / 2), 0.09, ray.z + refZ * (len2 / 2));
-        bounceLine.rotation.y = Math.atan2(refX, refZ);
+        bounceLine.scale.set(1, 1, len2);
+        bounceLine.position.set(ray.x + refX * (len2 * 0.5), 0.095, ray.z + refZ * (len2 * 0.5));
+        bounceLine.rotation.set(0, refAngle, 0);
+        setSRGBHex(bounceLine.material.color, isSuper ? 0xfacc15 : 0xf472b6);
+        bounceLine.material.opacity = 0.58 + pulse * 0.20;
+
+        bounceTip.visible = true;
+        bounceTip.position.set(ray.x + refX * (len2 + 0.3), 0.13, ray.z + refZ * (len2 + 0.3));
+        bounceTip.rotation.set(0, refAngle, 0);
+        setSRGBHex(bounceTip.material.color, isSuper ? 0xfef08a : 0xfbcfe8);
       }
     }
   }
@@ -2573,9 +2780,7 @@ class Game3DEngine {
   createExplosion(pos, damage, owner, radius = 4.8) {
     if (window.sound) window.sound.playBoxBreak();
 
-    if (this.player && pos.distanceTo(this.player.mesh.position) < 35) {
-      this.addScreenShake(0.45);
-    }
+    this.addScreenShakeNear(pos, radius >= 5.0 ? 0.58 : 0.46, 44);
 
     this.triggerFlashLight(pos, 0xff9f43, 3.6, radius * 4.0, 0.28);
     this.spawnGroundDecal(pos, Math.max(2.2, radius * 0.78), 0x090b10, 7.0);
@@ -2997,7 +3202,7 @@ class Game3DEngine {
             if (isAlly) {
               const healAmt = Math.round(225 * (zone.owner ? zone.owner.powerMult : 1));
               ent.hp = Math.min(ent.maxHp, ent.hp + healAmt);
-              this.floatingLabels.push(new FloatingLabel3D(this, ent.mesh.position, `+${healAmt}`, '#22c55e'));
+              this.spawnFloatingLabel(ent.mesh.position, `+${healAmt}`, '#4ade80', 'heal');
               this.createPoisonParticles(ent.mesh.position);
               if (ent === this.player && window.sound) window.sound.playHeal();
             } else {
@@ -3076,6 +3281,7 @@ class Game3DEngine {
         }
 
         p.bouncesLeft--;
+        p.hasBounced = true;
         const hasLyuskaSP = p.owner && p.owner.config.id === 'lyuska' && p.owner.hasStarPower;
         const lyuskaSuper = BRAWLERS.lyuska.superStats;
         p.damage = Math.round(p.damage * (hasLyuskaSP ? lyuskaSuper.bounceDamageMultWithSP : lyuskaSuper.bounceDamageMult));
@@ -3151,7 +3357,7 @@ class Game3DEngine {
             if (p.isPoison && p.owner.hasStarPower && Math.hypot(p.mesh.position.x - target.mesh.position.x, p.mesh.position.z - target.mesh.position.z) < target.radius + p.radius) {
               const healVal = Math.round(BRAWLERS.fedya.starPower.allyHeal * p.owner.powerMult);
               target.hp = Math.min(target.maxHp, target.hp + healVal);
-              this.floatingLabels.push(new FloatingLabel3D(this, target.mesh.position, `+${healVal} 💚`, '#22c55e'));
+              this.spawnFloatingLabel(target.mesh.position, `+${healVal} 💚`, '#4ade80', 'heal');
               this.createPoisonParticles(target.mesh.position);
               if (window.sound) window.sound.playHeal();
               hitTarget = true;
@@ -3167,15 +3373,17 @@ class Game3DEngine {
               this.createExplosion(p.mesh.position, donSP ? Math.round(p.damage * donSuper.blastDamageMultWithSP) : p.damage, p.owner, donSP ? donSuper.blastRadiusWithSP : donSuper.blastRadius);
             } else {
               let hitDmg = p.damage;
+              let isCritHit = !!p.isCrit || !!p.hasBounced;
               if (p.owner && p.owner.config.id === 'kolyan' && p.owner.hasStarPower && p.distanceTraveled > BRAWLERS.kolyan.starPower.longRangeThreshold) {
                 hitDmg = Math.round(hitDmg * BRAWLERS.kolyan.starPower.longRangeDamageMult);
+                isCritHit = true;
               }
               if (target.shieldTimer > 0) {
                 this.spawnHitImpact(p.mesh.position, 0x38bdf8, 0.9);
                 if (p.owner === this.player && window.sound) window.sound.playShieldDeflect();
               } else {
-                this.spawnHitImpact(p.mesh.position, p.color || 0xef4444, 1.05);
-                target.takeDamage(hitDmg, p.owner);
+                this.spawnHitImpact(p.mesh.position, p.color || 0xef4444, isCritHit ? 1.25 : 1.05);
+                target.takeDamage(hitDmg, p.owner, isCritHit ? 'крит' : 'удар', isCritHit);
                 if (p.owner === this.player) this.matchStats.shotsHit++;
                 if (p.owner && p.owner.chargeSuper) {
                   let charge = this.gameMode === 'blitz' ? 1.5 : 1;
@@ -3245,7 +3453,7 @@ class Game3DEngine {
             this.matchStats.gemsCollected++;
             if (window.sound) window.sound.playGemPickup();
           }
-          this.floatingLabels.push(new FloatingLabel3D(this, ent.mesh.position, '+1 💎', '#d946ef'));
+          this.spawnFloatingLabel(ent.mesh.position, '+1 💎', '#d946ef', 'status');
           this.createSparks(gem.mesh.position, 0xd946ef, 10);
           gem.destroy();
           this.gems.splice(i, 1);
@@ -3254,13 +3462,18 @@ class Game3DEngine {
       }
     }
 
-    // 11. Всплывающий текст и частицы
+    // 11. Всплывающий текст (с переиспользованием из пула) и частицы
     for (let i = this.floatingLabels.length - 1; i >= 0; i--) {
       const lbl = this.floatingLabels[i];
       lbl.update(dt);
       if (lbl.life <= 0) {
-        lbl.destroy();
+        lbl.hide();
         this.floatingLabels.splice(i, 1);
+        if (this._labelPool && this._labelPool.length < (this._maxLabelPool || 36)) {
+          this._labelPool.push(lbl);
+        } else {
+          lbl.destroy();
+        }
       }
     }
 
@@ -3296,21 +3509,26 @@ class Game3DEngine {
       }
     }
 
-    const desiredPos = new THREE.Vector3(camFocusX + lookAheadX, 0, camFocusZ + lookAheadZ).add(this.cameraOffset);
-    this.camera.position.lerp(desiredPos, 0.12);
+    this._desiredCamPos.set(camFocusX + lookAheadX, 0, camFocusZ + lookAheadZ).add(this.cameraOffset);
+    this._baseCamPos.lerp(this._desiredCamPos, 0.12);
 
     let shakeX = 0;
+    let shakeY = 0;
     let shakeZ = 0;
     if (this.shakeIntensity > 0.01) {
       shakeX = (Math.random() - 0.5) * this.shakeIntensity;
+      shakeY = (Math.random() - 0.5) * this.shakeIntensity * 0.4;
       shakeZ = (Math.random() - 0.5) * this.shakeIntensity;
-      this.shakeIntensity *= Math.pow(0.03, dt);
+      this.shakeIntensity *= Math.pow(0.018, dt);
     } else {
       this.shakeIntensity = 0;
     }
 
-    this.camera.position.x += shakeX;
-    this.camera.position.z += shakeZ;
+    this.camera.position.set(
+      this._baseCamPos.x + shakeX,
+      this._baseCamPos.y + shakeY,
+      this._baseCamPos.z + shakeZ
+    );
     this.camera.lookAt(camFocusX + lookAheadX * 0.5, 1.2, camFocusZ + lookAheadZ * 0.5);
 
     if (this.sunLight) {
@@ -4132,6 +4350,16 @@ class Entity3D {
     this.mesh.add(statusRing);
 
     engine.scene.add(this.mesh);
+    // Кэшируем уникальные материалы модели для быстрой белой вспышки при уроне (без traverse каждый удар)
+    const flashSet = new Set();
+    this.mesh.traverse(child => {
+      if (child.isMesh && child.material && child.material.emissive &&
+          !child.material.userData?.isOutline && !child.material.userData?.noFlash &&
+          child !== this.feetRing && child !== this.shieldMesh && child !== this.statusRing) {
+        flashSet.add(child.material);
+      }
+    });
+    this._flashMaterials = Array.from(flashSet);
     this.createBillboard();
   }
 
@@ -4365,12 +4593,12 @@ class Entity3D {
     this.vx = 0;
     this.vz = 0;
     this.dashActive = false;
-    this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '💫 СТАН!', '#facc15'));
+    this.engine.spawnFloatingLabel(this.mesh.position, '💫 СТАН!', '#facc15', 'status');
   }
 
   applySilence(duration) {
     this.silenceTimer = Math.max(this.silenceTimer, duration);
-    this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '🔇 ГЛУШИЛКА!', '#6366f1'));
+    this.engine.spawnFloatingLabel(this.mesh.position, '🔇 ГЛУШИЛКА!', '#6366f1', 'status');
   }
 
   applyRoot(duration) {
@@ -4378,7 +4606,7 @@ class Entity3D {
     this.vx = 0;
     this.vz = 0;
     this.dashActive = false;
-    this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '🪤 КАПКАН!', '#84cc16'));
+    this.engine.spawnFloatingLabel(this.mesh.position, '🪤 КАПКАН!', '#84cc16', 'status');
   }
 
   applyPoison(ticks, dmgPerTick, owner = null) {
@@ -4386,7 +4614,7 @@ class Entity3D {
     this.poisonDmg = dmgPerTick;
     this.poisonOwner = owner;
     this.poisonInterval = 0;
-    this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '☣️ ЯД!', '#10b981'));
+    this.engine.spawnFloatingLabel(this.mesh.position, '☣️ ЯД!', '#c084fc', 'poison');
   }
 
   chargeSuper(amount = 1) {
@@ -4395,7 +4623,7 @@ class Entity3D {
     if (this.superPoints >= this.superRequirement) {
       this.isSuperReady = true;
       if (!this.isBot && window.sound) window.sound.playSuperReady();
-      this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '⚡ УЛЬТА ГОТОВА!', '#facc15'));
+      this.engine.spawnFloatingLabel(this.mesh.position, '⚡ УЛЬТА ГОТОВА!', '#facc15', 'status');
     }
   }
 
@@ -4404,7 +4632,7 @@ class Entity3D {
       const sp = this.config.starPower;
       this.hp = Math.min(this.maxHp, this.hp + sp.killHeal);
       this.speedBoostTimer = Math.max(this.speedBoostTimer, sp.killSpeedBoostDuration);
-      this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, `💨 +${sp.killHeal} HP!`, '#a855f7'));
+      this.engine.spawnFloatingLabel(this.mesh.position, `💨 +${sp.killHeal} HP!`, '#4ade80', 'heal');
     }
   }
 
@@ -4450,10 +4678,12 @@ class Entity3D {
     }
 
     let finalDamage = this.damage;
+    let isAmbushCrit = false;
     if (this.stealthTimer > 0) {
       finalDamage = Math.round(this.damage * BRAWLERS.senya.superStats.ambushDamageMult);
       this.stealthTimer = 0;
-      this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '💥 ЗАСАДА +35%!', '#a855f7'));
+      isAmbushCrit = true;
+      this.engine.spawnFloatingLabel(this.mesh.position, '💥 ЗАСАДА +50%!', '#facc15', 'crit');
     }
 
     const spdBonus = (this.config.id === 'kolyan' && this.hasStarPower) ? this.config.starPower.speedMult : 1.0;
@@ -4463,20 +4693,24 @@ class Entity3D {
       const spread = 0.55;
       for (let i = 0; i < pellets; i++) {
         const a = angle - spread / 2 + (spread / (pellets - 1)) * i;
-        this.engine.projectiles.push(new Projectile3D(
+        const p = new Projectile3D(
           this.engine, pos, a, finalDamage,
           this.config.bulletSpeed, this.config.bulletRange,
           this.config.bulletRadius, this.config.color, this, false, 'pellet'
-        ));
+        );
+        if (isAmbushCrit) p.isCrit = true;
+        this.engine.projectiles.push(p);
       }
     } else if (type === 'triple') {
       const spread = 0.25;
       for (let i = -1; i <= 1; i++) {
-        this.engine.projectiles.push(new Projectile3D(
+        const p = new Projectile3D(
           this.engine, pos, angle + i * spread, finalDamage,
           this.config.bulletSpeed, this.config.bulletRange,
           this.config.bulletRadius, 0xfacc15, this, false, 'coin'
-        ));
+        );
+        if (isAmbushCrit) p.isCrit = true;
+        this.engine.projectiles.push(p);
       }
     } else if (type === 'rocket') {
       this.engine.projectiles.push(new Projectile3D(
@@ -4516,7 +4750,7 @@ class Entity3D {
           let diff = Math.abs(targetAngle - angle);
           if (diff > Math.PI) diff = 2 * Math.PI - diff;
           if (diff < fov / 2) {
-            t.takeDamage(finalDamage, this, 'удар ломиком');
+            t.takeDamage(finalDamage, this, 'удар ломиком', isAmbushCrit);
             this.engine.createSparks(t.mesh.position, 0xd97706);
             if (t.vx !== undefined) {
               // Только живые бойцы заряжают ульту и получают отталкивание/вампиризм
@@ -4528,7 +4762,7 @@ class Entity3D {
               if (this.hasStarPower) {
                 const healAmt = this.config.starPower.hitHeal;
                 this.hp = Math.min(this.maxHp, this.hp + healAmt);
-                this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, `+${healAmt} 💚`, '#22c55e'));
+                this.engine.spawnFloatingLabel(this.mesh.position, `+${healAmt} 💚`, '#4ade80', 'heal');
               }
               hitEnemy = true;
             }
@@ -4594,7 +4828,7 @@ class Entity3D {
     this.combatTimer = 2.6;
 
     if (window.sound) window.sound.playSuperCast();
-    this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '⚡ УЛЬТА!', '#facc15'));
+    this.engine.spawnFloatingLabel(this.mesh.position, '⚡ УЛЬТА!', '#facc15', 'status');
 
     const id = this.config.id;
     const pos = this.mesh.position.clone();
@@ -4603,6 +4837,7 @@ class Entity3D {
 
     const ss = this.config.superStats || {};
     if (id === 'kolyan') {
+      this.engine.addScreenShakeNear(this.mesh.position, 0.24, 36);
       this.engine.triggerFlashLight(this.mesh.position, 0x38bdf8, 2.8, 16, 0.25);
       const bullets = ss.bullets;
       const spread = ss.spread;
@@ -4616,6 +4851,7 @@ class Entity3D {
       }
     } else if (id === 'mishanya') {
       if (window.sound) window.sound.playDash();
+      this.engine.addScreenShakeNear(this.mesh.position, 0.30, 36);
       this.dashActive = true;
       this.dashTimer = ss.dashDuration;
       this.dashSpeed = ss.dashSpeed;
@@ -4630,8 +4866,9 @@ class Entity3D {
       this.engine.triggerFlashLight(this.mesh.position, 0xa855f7, 2.6, 14, 0.3);
       this.engine.createSparks(this.mesh.position, 0xa855f7, 14);
       this.engine.spawnShockwaveRing(this.mesh.position, 4.0, 0xa855f7, 0.35);
-      this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '💨 СКРЫТНОСТЬ +35%', '#a855f7'));
+      this.engine.spawnFloatingLabel(this.mesh.position, '💨 СКРЫТНОСТЬ +35%', '#a855f7', 'status');
     } else if (id === 'don') {
+      this.engine.addScreenShakeNear(this.mesh.position, 0.38, 42);
       this.engine.triggerFlashLight(this.mesh.position, 0xfacc15, 3.0, 18, 0.28);
       const dmg = Math.round(ss.damage * mult);
       for (let i = 0; i < ss.rockets; i++) {
@@ -4641,6 +4878,7 @@ class Entity3D {
         ));
       }
     } else if (id === 'vasya') {
+      this.engine.addScreenShakeNear(this.mesh.position, 0.34, 40);
       this.engine.triggerFlashLight(this.mesh.position, 0x06b6d4, 2.8, 16, 0.3);
       this.steamAuraTimer = this.hasStarPower ? ss.auraDurationWithSP : ss.auraDuration;
       const dmg = Math.round(ss.damage * mult);
@@ -4653,7 +4891,7 @@ class Entity3D {
         this.engine.projectiles.push(p);
       }
       this.engine.spawnShockwaveRing(this.mesh.position, 7.0, 0x06b6d4, 0.4);
-      this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '🌪️ ЧАЙНАЯ БУРЯ!', '#06b6d4'));
+      this.engine.spawnFloatingLabel(this.mesh.position, '🌪️ ЧАЙНАЯ БУРЯ!', '#06b6d4', 'status');
     } else if (id === 'zurab') {
       if (window.sound) window.sound.playDash();
       this.vx = Math.sin(angle) * ss.dashSpeed;
@@ -4700,6 +4938,7 @@ class Entity3D {
         }
       });
     } else if (id === 'lyuska') {
+      this.engine.addScreenShakeNear(this.mesh.position, 0.28, 36);
       this.engine.triggerFlashLight(this.mesh.position, 0xec4899, 2.8, 16, 0.28);
       const dmg = Math.round(ss.damage * mult);
       for (let i = 0; i < ss.blades; i++) {
@@ -4710,12 +4949,14 @@ class Entity3D {
         p.bouncesLeft = ss.bounces;
         this.engine.projectiles.push(p);
       }
-      this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '✨ КАЛЕЙДОСКОП!', '#ec4899'));
+      this.engine.spawnFloatingLabel(this.mesh.position, '✨ КАЛЕЙДОСКОП!', '#ec4899', 'status');
     } else if (id === 'fedya') {
+      this.engine.addScreenShakeNear(this.mesh.position, 0.18, 30);
       this.engine.triggerFlashLight(this.mesh.position, 0x10b981, 2.6, 16, 0.35);
       this.engine.zones.push(new HealingZone3D(this.engine, this.mesh.position.x, this.mesh.position.z, this));
-      this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '🧪 ПАНАЦЕЯ!', '#10b981'));
+      this.engine.spawnFloatingLabel(this.mesh.position, '🧪 ПАНАЦЕЯ!', '#10b981', 'status');
     } else if (id === 'zhora') {
+      this.engine.addScreenShakeNear(this.mesh.position, 0.25, 34);
       this.engine.triggerFlashLight(this.mesh.position, 0x84cc16, 2.5, 14, 0.28);
       const trapDmg = Math.round(ss.trapDamage * mult);
       const count = this.hasStarPower ? ss.trapsWithSP : ss.traps;
@@ -4732,7 +4973,7 @@ class Entity3D {
       if (this.hasStarPower) {
         this.speedBoostTimer = Math.max(this.speedBoostTimer, ss.speedBoostDurationWithSP);
       }
-      this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '🪤 ШИПЫ РАЗЛОЖЕНЫ!', '#84cc16'));
+      this.engine.spawnFloatingLabel(this.mesh.position, '🪤 ШИПЫ РАЗЛОЖЕНЫ!', '#84cc16', 'status');
     } else if (id === 'arkasha') {
       const empRadius = ss.empRadius;
       const dmg = Math.round(ss.empDamage * mult);
@@ -4752,12 +4993,12 @@ class Entity3D {
 
       this.engine.triggerFlashLight(this.mesh.position, 0x6366f1, 4.2, 22, 0.38);
       this.engine.spawnShockwaveRing(this.mesh.position, empRadius, 0x6366f1, 0.45);
-      this.engine.addScreenShake(0.35);
-      this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '📡 ЭФИР ЗАГЛУШЕН!', '#6366f1'));
+      this.engine.addScreenShakeNear(this.mesh.position, 0.48, 44);
+      this.engine.spawnFloatingLabel(this.mesh.position, '📡 ЭФИР ЗАГЛУШЕН!', '#6366f1', 'status');
     }
   }
 
-  takeDamage(amount, attacker = null, reason = 'удар') {
+  takeDamage(amount, attacker = null, reason = 'удар', isCrit = false) {
     if (this.isDead || this.shieldTimer > 0) return;
 
     let finalAmt = amount;
@@ -4773,20 +5014,33 @@ class Entity3D {
       this.engine.matchStats.damageDealt += Math.round(finalAmt);
     }
 
+    const isPoison = (reason === 'яд зелёнки' || reason === 'дым' || reason === 'панацея');
+
     if (this === this.engine.player && window.ui && typeof window.ui.flashDamageOverlay === 'function') {
-      window.ui.flashDamageOverlay(reason === 'дым');
+      window.ui.flashDamageOverlay(isPoison);
     }
 
-    // Безопасная вспышка урона (сохраняет базовый sRGB emissive и не красит контур/щит!)
-    this.damageFlashTimer = 0.12;
-    this.mesh.traverse(child => {
-      if (child.isMesh && child.material && child.material.emissive && !child.material.userData?.isOutline && !child.material.userData?.noFlash && child !== this.feetRing && child !== this.shieldMesh && child !== this.statusRing) {
-        setSRGBHex(child.material.emissive, 0xdc2626);
-        child.material.emissiveIntensity = 0.95;
+    // Короткая белая вспышка материала при попадании (мягче на тиках яда), по кэшу без traverse
+    this.damageFlashTimer = isPoison ? 0.07 : 0.095;
+    const flashColor = isPoison ? 0xc084fc : 0xffffff;
+    const flashIntensity = isPoison ? 0.55 : 0.95;
+    const flashMats = this._flashMaterials;
+    if (flashMats) {
+      for (let i = 0; i < flashMats.length; i++) {
+        const m = flashMats[i];
+        setSRGBHex(m.emissive, flashColor);
+        m.emissiveIntensity = flashIntensity;
       }
-    });
+    }
 
-    this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, `-${Math.round(finalAmt)}`, '#ef4444'));
+    const roundedDmg = Math.round(finalAmt);
+    if (isPoison) {
+      this.engine.spawnFloatingLabel(this.mesh.position, `-${roundedDmg}`, '#c084fc', 'poison');
+    } else if (isCrit) {
+      this.engine.spawnFloatingLabel(this.mesh.position, `-${roundedDmg}!`, '#facc15', 'crit');
+    } else {
+      this.engine.spawnFloatingLabel(this.mesh.position, `-${roundedDmg}`, '#ff5252', 'damage');
+    }
 
     if (this.hp <= 0) {
       this.hp = 0;
@@ -4860,14 +5114,13 @@ class Entity3D {
 
     if (this.damageFlashTimer > 0) {
       this.damageFlashTimer -= dt;
-      if (this.damageFlashTimer <= 0) {
-        this.mesh.traverse(child => {
-          if (child.isMesh && child.material && child.material.emissive && !child.material.userData?.isOutline && !child.material.userData?.noFlash && child !== this.feetRing && child !== this.shieldMesh && child !== this.statusRing) {
-            const ud = child.material.userData || {};
-            setSRGBHex(child.material.emissive, ud.baseEmissive !== undefined ? ud.baseEmissive : 0x000000);
-            child.material.emissiveIntensity = ud.baseEmissiveIntensity !== undefined ? ud.baseEmissiveIntensity : 0;
-          }
-        });
+      if (this.damageFlashTimer <= 0 && this._flashMaterials) {
+        for (let i = 0; i < this._flashMaterials.length; i++) {
+          const m = this._flashMaterials[i];
+          const ud = m.userData || {};
+          setSRGBHex(m.emissive, ud.baseEmissive !== undefined ? ud.baseEmissive : 0x000000);
+          m.emissiveIntensity = ud.baseEmissiveIntensity !== undefined ? ud.baseEmissiveIntensity : 0;
+        }
       }
     }
 
@@ -4962,7 +5215,7 @@ class Entity3D {
       this.regenVisualTimer += dt;
       if (this.regenVisualTimer >= 0.65) {
         this.regenVisualTimer = 0;
-        this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, `+${Math.round(this.maxHp * 0.07)}`, '#4ade80'));
+        this.engine.spawnFloatingLabel(this.mesh.position, `+${Math.round(this.maxHp * 0.07)}`, '#4ade80', 'heal');
       }
     }
 
@@ -5043,7 +5296,7 @@ class Entity3D {
     this.hp += bonusHp;
     this.damage = Math.floor(this.damage * 1.08);
     this.updateBillboard();
-    this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, '+1 Звезда! ⭐', '#facc15'));
+    this.engine.spawnFloatingLabel(this.mesh.position, '+1 Звезда! ⭐', '#facc15', 'status');
   }
 
   destroy() {
@@ -5174,11 +5427,11 @@ class BoostPad3D {
     if (this.kind === 'heal') {
       const heal = Math.round(ent.maxHp * 0.35);
       ent.hp = Math.min(ent.maxHp, ent.hp + heal);
-      this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, ent.mesh.position, `+${heal} 💚`, '#22c55e'));
+      this.engine.spawnFloatingLabel(ent.mesh.position, `+${heal} 💚`, '#4ade80', 'heal');
       if (ent === this.engine.player && window.sound) window.sound.playHeal();
     } else {
       ent.speedBoostTimer = Math.max(ent.speedBoostTimer, 3.5);
-      this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, ent.mesh.position, '⚡ УСКОРЕНИЕ!', '#facc15'));
+      this.engine.spawnFloatingLabel(ent.mesh.position, '⚡ УСКОРЕНИЕ!', '#facc15', 'status');
       if (ent === this.engine.player && window.sound) window.sound.playDash();
     }
     this.engine.spawnShockwaveRing(new THREE.Vector3(this.x, 0.2, this.z), 3.4, this.kind === 'heal' ? 0x22c55e : 0xfacc15, 0.3);
@@ -5305,11 +5558,12 @@ class Projectile3D {
       addGlowSprite(grp, 0x84cc16, radius * 4.0);
       meshObj = grp;
 
+      const lobGeos = engine.getSharedLobGeos();
       const tShad = new THREE.Mesh(
-        new THREE.CircleGeometry(1.15, 16),
+        lobGeos.shadow,
         applySRGB(new THREE.MeshBasicMaterial({ color: 0x050912, transparent: true, opacity: 0.4, depthWrite: false }))
       );
-      tShad.rotation.x = -Math.PI / 2;
+      tShad.userData.sharedGeo = true;
       tShad.position.set(pos.x, 0.04, pos.z);
       tShad.userData.isDynamic = true;
       this.tireShadow = tShad;
@@ -5317,23 +5571,34 @@ class Projectile3D {
 
       const landX = Math.max(-88, Math.min(88, pos.x + this.dirX * range));
       const landZ = Math.max(-88, Math.min(88, pos.z + this.dirZ * range));
+      const isEnemyTire = !!(owner && owner !== engine.player && !(engine.gameMode === 'gemgrab' && engine.player && owner.team === engine.player.team));
+      const zhoraSS = BRAWLERS.zhora.superStats;
+      const actualBlastR = (owner && owner.config.id === 'zhora' && owner.hasStarPower) ? zhoraSS.blastRadiusWithSP : zhoraSS.blastRadius;
+      const markerScale = actualBlastR / lobGeos.baseR;
+      const markerColor = isEnemyTire ? 0xef4444 : 0x84cc16;
+
       const markerGrp = new THREE.Group();
-      const targetRing = new THREE.Mesh(
-        new THREE.RingGeometry(2.6, 3.1, 24),
-        applySRGB(new THREE.MeshBasicMaterial({ color: 0x84cc16, transparent: true, opacity: 0.8, side: THREE.DoubleSide, depthWrite: false }))
-      );
-      targetRing.rotation.x = -Math.PI / 2;
-      const innerPulse = new THREE.Mesh(
-        new THREE.CircleGeometry(2.6, 20),
-        applySRGB(new THREE.MeshBasicMaterial({ color: 0x84cc16, transparent: true, opacity: 0.25, side: THREE.DoubleSide, depthWrite: false }))
-      );
-      innerPulse.rotation.x = -Math.PI / 2;
-      innerPulse.scale.set(0.1, 0.1, 1);
+      const targetRingMat = applySRGB(new THREE.MeshBasicMaterial({
+        color: markerColor, transparent: true, opacity: isEnemyTire ? 0.25 : 0.82, side: THREE.DoubleSide, depthWrite: false
+      }));
+      const targetRing = new THREE.Mesh(lobGeos.ring, targetRingMat);
+      targetRing.userData.sharedGeo = true;
+      const innerPulseMat = applySRGB(new THREE.MeshBasicMaterial({
+        color: markerColor, transparent: true, opacity: isEnemyTire ? 0.1 : 0.24, side: THREE.DoubleSide, depthWrite: false
+      }));
+      const innerPulse = new THREE.Mesh(lobGeos.fill, innerPulseMat);
+      innerPulse.userData.sharedGeo = true;
+      innerPulse.scale.set(0.1, 1, 0.1);
       markerGrp.add(targetRing, innerPulse);
+      markerGrp.scale.set(markerScale, 1, markerScale);
       markerGrp.position.set(landX, 0.12, landZ);
       markerGrp.userData.isDynamic = true;
+      markerGrp.visible = !isEnemyTire;
       this.landMarker = markerGrp;
       this.landPulse = innerPulse;
+      this.landRingMat = targetRingMat;
+      this.landPulseMat = innerPulseMat;
+      this.isEnemyTire = isEnemyTire;
       engine.scene.add(this.landMarker);
     } else if (this.visualKind === 'syringe') {
       const grp = new THREE.Group();
@@ -5414,11 +5679,27 @@ class Projectile3D {
       this.mesh.position.y = 1.0 + Math.sin(prog * Math.PI) * 5.6 - prog * 0.65;
       if (this.tireShadow) {
         const s = Math.max(0.45, 1 - Math.sin(prog * Math.PI) * 0.45);
-        this.tireShadow.scale.set(s, s, 1);
+        this.tireShadow.scale.set(s, 1, s);
       }
-      if (this.landPulse) {
-        const s = Math.max(0.1, prog);
-        this.landPulse.scale.set(s, s, 1);
+      if (this.landMarker && this.landPulse) {
+        if (this.isEnemyTire) {
+          // Для врагов круг зоны падения проявляется на финальной части полёта с предупреждающей пульсацией
+          if (prog >= 0.35) {
+            this.landMarker.visible = true;
+            const late = Math.min(1, (prog - 0.35) / 0.65);
+            const blink = 0.72 + 0.28 * Math.sin(prog * 28);
+            if (this.landRingMat) this.landRingMat.opacity = (0.35 + late * 0.58) * blink;
+            if (this.landPulseMat) this.landPulseMat.opacity = 0.12 + late * 0.26;
+          } else {
+            this.landMarker.visible = false;
+          }
+        } else {
+          this.landMarker.visible = true;
+          if (this.landRingMat) this.landRingMat.opacity = 0.68 + prog * 0.26;
+          if (this.landPulseMat) this.landPulseMat.opacity = 0.16 + prog * 0.18;
+        }
+        const s = Math.max(0.12, prog);
+        this.landPulse.scale.set(s, 1, s);
       }
     }
 
@@ -5781,14 +6062,14 @@ class LootBox3D {
   takeDamage(amount, attacker) {
     if (this.isBroken) return;
     this.hp -= amount;
-    this.shakeTimer = 0.18;
+    this.shakeTimer = 0.12;
     if (this.mainBox && this.mainBox.material && this.mainBox.material.emissive) {
-      setSRGBHex(this.mainBox.material.emissive, 0xf59e0b);
-      this.mainBox.material.emissiveIntensity = 0.65;
+      setSRGBHex(this.mainBox.material.emissive, 0xffffff);
+      this.mainBox.material.emissiveIntensity = 0.85;
     }
     this.updateHealthBillboard();
 
-    this.engine.floatingLabels.push(new FloatingLabel3D(this.engine, this.mesh.position, `-${Math.round(amount)}`, '#fbbf24'));
+    this.engine.spawnFloatingLabel(this.mesh.position, `-${Math.round(amount)}`, '#fbbf24', 'crate');
 
     if (this.hp <= 0) {
       this.isBroken = true;
@@ -5934,40 +6215,87 @@ class Particle3D {
 }
 
 // =========================================================
-// 3D ТЕКСТ УРОНА (FLOATING LABEL 3D)
+// 3D ТЕКСТ УРОНА / ЛЕЧЕНИЯ (С ПУЛОМ ПЕРЕИСПОЛЬЗОВАНИЯ)
 // =========================================================
 class FloatingLabel3D {
-  constructor(engine, pos, text, color) {
+  constructor(engine, pos = null, text = '', color = '#ef4444', kind = 'normal') {
     this.engine = engine;
-    this.life = 0.75;
+    this.life = 0;
+    this.maxLife = 0.78;
+    this.baseScaleX = 4.2;
+    this.baseScaleY = 1.3;
+    this.vx = 0;
+    this.vy = 4.2;
 
-    const canvas = document.createElement('canvas');
-    canvas.width = 220;
-    canvas.height = 64;
-    const ctx = canvas.getContext('2d');
-    ctx.font = '900 28px "Russo One", sans-serif';
-    ctx.textAlign = 'center';
-    ctx.fillStyle = color;
-    ctx.strokeStyle = '#0f172a';
-    ctx.lineWidth = 5;
-    ctx.strokeText(text, 110, 42);
-    ctx.fillText(text, 110, 42);
+    this.canvas = document.createElement('canvas');
+    this.canvas.width = 256;
+    this.canvas.height = 72;
+    this.ctx = this.canvas.getContext('2d');
 
-    const tex = new THREE.CanvasTexture(canvas);
-    if (typeof THREE.sRGBEncoding !== 'undefined') tex.encoding = THREE.sRGBEncoding;
-    const mat = new THREE.SpriteMaterial({ map: tex, depthTest: false, toneMapped: false });
+    this.tex = new THREE.CanvasTexture(this.canvas);
+    if (typeof THREE.sRGBEncoding !== 'undefined') this.tex.encoding = THREE.sRGBEncoding;
+    const mat = new THREE.SpriteMaterial({ map: this.tex, transparent: true, depthTest: false, toneMapped: false });
     this.sprite = new THREE.Sprite(mat);
-    this.sprite.scale.set(4.0, 1.25, 1);
-    this.sprite.position.set(pos.x, pos.y + 2.5, pos.z);
+    this.sprite.visible = false;
     this.sprite.userData.isDynamic = true;
     this.sprite.userData.disposeOwnMap = true;
     engine.scene.add(this.sprite);
+
+    if (pos && text) {
+      this.reset(pos, text, color, kind);
+    }
+  }
+
+  reset(pos, text, color = '#ef4444', kind = 'normal') {
+    this.maxLife = kind === 'crit' ? 0.92 : (kind === 'heal' ? 0.82 : 0.75);
+    this.life = this.maxLife;
+    const isCrit = kind === 'crit';
+    const isPoison = kind === 'poison';
+    const isHeal = kind === 'heal';
+
+    this.baseScaleX = isCrit ? 5.1 : (isPoison ? 3.9 : 4.25);
+    this.baseScaleY = isCrit ? 1.55 : (isPoison ? 1.2 : 1.3);
+    this.vx = (Math.random() - 0.5) * (isCrit ? 2.6 : 1.8);
+    this.vy = isCrit ? 5.4 : (isHeal ? 3.8 : 4.4);
+
+    const ctx = this.ctx;
+    ctx.clearRect(0, 0, this.canvas.width, this.canvas.height);
+    ctx.font = isCrit ? '900 34px "Russo One", sans-serif' : '900 28px "Russo One", sans-serif';
+    ctx.textAlign = 'center';
+    ctx.textBaseline = 'middle';
+    ctx.lineJoin = 'round';
+    ctx.strokeStyle = isCrit ? '#451a03' : (isPoison ? '#2e1065' : (isHeal ? '#052e16' : '#0f172a'));
+    ctx.lineWidth = isCrit ? 7 : 5.5;
+    ctx.strokeText(text, 128, 38);
+    ctx.fillStyle = color;
+    ctx.fillText(text, 128, 38);
+    this.tex.needsUpdate = true;
+
+    const jitterX = (Math.random() - 0.5) * 1.1;
+    const jitterZ = (Math.random() - 0.5) * 0.6;
+    this.sprite.position.set(pos.x + jitterX, (pos.y || 0) + (isCrit ? 2.9 : 2.55), pos.z + jitterZ);
+    this.sprite.scale.set(this.baseScaleX * 1.35, this.baseScaleY * 1.35, 1);
+    this.sprite.material.opacity = 1;
+    this.sprite.visible = true;
   }
 
   update(dt) {
-    this.sprite.position.y += dt * 3.5;
     this.life -= dt;
-    this.sprite.material.opacity = Math.max(0, this.life / 0.75);
+    this.sprite.position.x += this.vx * dt;
+    this.sprite.position.y += this.vy * dt;
+    this.vy *= Math.pow(0.18, dt);
+
+    const t = Math.max(0, 1 - (this.life / this.maxLife));
+    // Сочный pop-in в начале, плавное исчезновение в конце
+    const pop = t < 0.16 ? (1.45 - (t / 0.16) * 0.45) : 1.0;
+    this.sprite.scale.set(this.baseScaleX * pop, this.baseScaleY * pop, 1);
+    const fade = t < 0.62 ? 1 : Math.max(0, (1 - t) / 0.38);
+    this.sprite.material.opacity = fade;
+  }
+
+  hide() {
+    this.sprite.visible = false;
+    this.life = 0;
   }
 
   destroy() {

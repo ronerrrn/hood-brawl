@@ -2258,18 +2258,22 @@ class UIManager {
     const attackThumb = document.getElementById('attackJoystickThumb');
     let attackTouchId = null;
     let attackCenter = { x: 0, y: 0 };
+    let attackTouchStartTime = 0;
+    let maxAttackDragDist = 0;
     let didDragAim = false;
     let aimCanceled = false;
+    let tapFlashTimer = null;
 
     const handleAttackTouch = (clientX, clientY) => {
       const dx = clientX - attackCenter.x;
       const dy = clientY - attackCenter.y;
       const dist = Math.hypot(dx, dy);
+      if (dist > maxAttackDragDist) maxAttackDragDist = dist;
       const angle = Math.atan2(dy, dx);
       const clampedDist = Math.min(dist, maxRadius);
       attackThumb.style.transform = `translate(${Math.cos(angle) * clampedDist}px, ${Math.sin(angle) * clampedDist}px)`;
 
-      if (dist > 15) {
+      if (dist > 18) {
         didDragAim = true;
         aimCanceled = false;
         attackThumb.textContent = '💥';
@@ -2279,7 +2283,7 @@ class UIManager {
           window.game.input.aimZ = dy;
           window.game.input.aimMag = Math.min(1, dist / maxRadius);
         }
-      } else if (didDragAim && dist < 11) {
+      } else if (didDragAim && dist < 12) {
         aimCanceled = true;
         attackThumb.textContent = '✖';
         if (window.game) {
@@ -2295,11 +2299,16 @@ class UIManager {
         const touch = e.changedTouches[i];
         if (attackTouchId === null) {
           attackTouchId = touch.identifier;
+          attackTouchStartTime = performance.now();
+          maxAttackDragDist = 0;
           didDragAim = false;
           aimCanceled = false;
           attackThumb.textContent = '💥';
           const rect = attackBase.getBoundingClientRect();
           attackCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+          // Небольшой сдвиг пальца сразу при касании тоже отслеживаем
+          const initDist = Math.hypot(touch.clientX - attackCenter.x, touch.clientY - attackCenter.y);
+          if (initDist > 18) handleAttackTouch(touch.clientX, touch.clientY);
         }
       }
     };
@@ -2313,6 +2322,7 @@ class UIManager {
       }
     };
     const onAttackTouchEnd = (e) => {
+      const isCancel = e.type === 'touchcancel';
       for (let i = 0; i < e.changedTouches.length; i++) {
         if (e.changedTouches[i].identifier === attackTouchId) {
           attackTouchId = null;
@@ -2320,11 +2330,19 @@ class UIManager {
           attackThumb.textContent = '💥';
 
           if (window.game) {
-            if (!aimCanceled) {
-              if (didDragAim && window.game.player) {
-                window.game.player.fire(window.game.player.mesh.rotation.y);
-              } else {
+            if (!isCancel && !aimCanceled) {
+              const elapsed = performance.now() - attackTouchStartTime;
+              const isQuickTap = !didDragAim || (elapsed < 220 && maxAttackDragDist < 28);
+              if (isQuickTap) {
                 window.game.quickFire();
+                attackBase.classList.add('tap-flash');
+                if (tapFlashTimer) clearTimeout(tapFlashTimer);
+                tapFlashTimer = setTimeout(() => attackBase.classList.remove('tap-flash'), 160);
+                if (navigator.vibrate) {
+                  try { navigator.vibrate(12); } catch (_) {}
+                }
+              } else if (window.game.player) {
+                window.game.player.fire(window.game.player.mesh.rotation.y);
               }
             }
             window.game.input.isAiming = false;
