@@ -18,6 +18,7 @@ import {
   type GameModeId
 } from '../data';
 import type { Engine } from '../core/Engine';
+import type { MatchEndPayload } from '../combat/CombatTypes';
 import type { AudioManager } from '../audio/AudioManager';
 import type { IPlatformService } from '../platform/PlatformService';
 import { PlayerState } from './PlayerState';
@@ -41,6 +42,8 @@ export class UIManager {
   private selectedModeKey: GameModeId;
   private toastTimer: number | null = null;
   private speechTimer: number | null = null;
+  private damageVignetteTimer: number | null = null;
+  private alertBannerTimer: number | null = null;
   private resetConfirmUntil = 0;
 
   private readonly mainMenu = document.getElementById('mainMenu')!;
@@ -72,7 +75,7 @@ export class UIManager {
     this.setupButtons();
     this.setupModals();
     this.setupLootClaim();
-    this.setupPauseEvents();
+    this.setupBattleEventHooks();
 
     window.setInterval(() => this.updateDailyChestStatusUI(), 1000);
     this.updateLobbyUI();
@@ -426,7 +429,13 @@ export class UIManager {
 
     this.platform.gameplayStart();
     this.audio.startMusic('battle');
-    this.engine.switchScene('battle', { modeId, brawlerId, skinId, level });
+    this.engine.switchScene('battle', {
+      modeId,
+      brawlerId,
+      skinId,
+      level,
+      playerName: this.state.name
+    });
     this.engine.events.emit('match:start', { modeId, brawlerId, skinId });
   }
 
@@ -454,8 +463,133 @@ export class UIManager {
     this.pauseModal?.classList.toggle('hidden', !nextPaused);
   }
 
-  private setupPauseEvents(): void {
+  private setupBattleEventHooks(): void {
     this.engine.events.on('input:pause', () => this.togglePause());
+    this.engine.events.on('battle:killFeed', ({ killer, victim }) => this.addKillFeed(killer, victim));
+    this.engine.events.on('battle:damageVignette', ({ isPoison }) => this.flashDamageOverlay(isPoison));
+    this.engine.events.on('battle:alert', ({ text, durationMs }) => this.showMatchAlert(text, durationMs));
+    this.engine.events.on('match:end', (payload) => this.showGameOver(payload));
+  }
+
+  private addKillFeed(killer: string, victim: string): void {
+    const feed = document.getElementById('killFeed');
+    if (!feed) return;
+    const item = document.createElement('div');
+    item.className = 'kill-feed-item';
+    item.textContent = `💥 ${killer} уделал ${victim}!`;
+    feed.appendChild(item);
+    window.setTimeout(() => {
+      if (item.parentNode) item.parentNode.removeChild(item);
+    }, 3600);
+  }
+
+  private flashDamageOverlay(isPoison: boolean): void {
+    const el = document.getElementById('damageVignette');
+    if (!el) return;
+    el.classList.remove('active', 'poison');
+    void el.offsetWidth;
+    el.classList.add('active');
+    if (isPoison) el.classList.add('poison');
+    if (this.damageVignetteTimer !== null) window.clearTimeout(this.damageVignetteTimer);
+    this.damageVignetteTimer = window.setTimeout(() => {
+      el.classList.remove('active', 'poison');
+    }, 280);
+  }
+
+  private showMatchAlert(text: string, durationMs = 2400): void {
+    const banner = document.getElementById('centerMatchBanner');
+    if (!banner) return;
+    banner.textContent = text;
+    banner.classList.remove('hidden');
+    if (this.alertBannerTimer !== null) window.clearTimeout(this.alertBannerTimer);
+    this.alertBannerTimer = window.setTimeout(() => {
+      banner.classList.add('hidden');
+    }, durationMs);
+  }
+
+  private showGameOver(payload: MatchEndPayload): void {
+    if (this.engine.getActiveMode() !== 'battle') return;
+
+    this.platform.gameplayStop();
+    this.audio.stopMusic();
+    this.engine.setPaused(true);
+    this.pauseModal?.classList.add('hidden');
+    this.gameOverModal?.classList.remove('hidden');
+
+    const { isVictory, rank, kills, cubesOrGems, quote, stats } = payload;
+
+    let rewardCoins = 40;
+    let rewardTrophies = 1;
+    let rewardTokens = 25;
+
+    const bannerEl = document.getElementById('resultBanner');
+    const rankEl = document.getElementById('resultRank');
+    const quoteEl = document.getElementById('resultQuote');
+
+    if (isVictory) {
+      if (bannerEl) {
+        bannerEl.textContent = 'ПОБЕДА!';
+        bannerEl.style.color = '#facc15';
+      }
+      if (rankEl) rankEl.textContent = 'ТОП #1 НА РАЙОНЕ';
+      if (quoteEl) quoteEl.textContent = `«${quote}»`;
+      this.audio.playVictory();
+      rewardCoins = 140;
+      rewardTrophies = 12;
+      rewardTokens = 70;
+      this.state.wins++;
+    } else {
+      if (bannerEl) {
+        bannerEl.textContent = 'ОПАЧКИ!';
+        bannerEl.style.color = '#ef4444';
+      }
+      if (rankEl) rankEl.textContent = `МЕСТО #${rank}`;
+      if (quoteEl) quoteEl.textContent = '«Бывает, братуха... В следующий раз покажем им!»';
+      this.audio.playDefeat();
+      if (rank === 2) {
+        rewardCoins = 95;
+        rewardTrophies = 8;
+        rewardTokens = 50;
+      } else if (rank === 3) {
+        rewardCoins = 75;
+        rewardTrophies = 5;
+        rewardTokens = 40;
+      } else if (rank <= 5) {
+        rewardCoins = 55;
+        rewardTrophies = 3;
+        rewardTokens = 30;
+      }
+    }
+
+    this.state.recordMatchStats(isVictory, {
+      kills: stats.kills,
+      damageDealt: stats.damageDealt,
+      boxesBroken: stats.boxesBroken,
+      starsCollected: stats.starsCollected
+    });
+    this.state.addRewards(rewardCoins, 15, isVictory ? 2 : 0, rewardTrophies, rewardTokens);
+
+    const accPct =
+      stats.shotsFired > 0 ? Math.min(100, Math.round((stats.shotsHit / stats.shotsFired) * 100)) : 0;
+    const durationSec = Math.round(stats.duration);
+
+    const setEl = (id: string, text: string) => {
+      const el = document.getElementById(id);
+      if (el) el.textContent = text;
+    };
+    setEl('statKills', String(kills));
+    setEl('statStars', String(cubesOrGems));
+    setEl('statDamage', stats.damageDealt.toLocaleString());
+    setEl('statExtra', `${accPct}% • ${durationSec}с`);
+
+    const rewRow = document.getElementById('resultRewardsRow');
+    if (rewRow) {
+      rewRow.innerHTML = `
+        <div class="result-reward-pill">🏆 +${rewardTrophies} Кубков</div>
+        <div class="result-reward-pill">💰 +${rewardCoins} Монет</div>
+        <div class="result-reward-pill">🎖️ +${rewardTokens} Пасс</div>
+      `;
+    }
   }
 
   private setupButtons(): void {

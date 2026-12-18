@@ -22,6 +22,7 @@ export interface IPlatformService {
   showFullscreenAd(): Promise<AdResult>;
   showRewardedAd(): Promise<AdResult>;
   submitLeaderboardScore(boardName: string, score: number): Promise<void>;
+  setAdStateHandler?(handler: (adOpen: boolean) => void): void;
 }
 
 interface YandexPlayerApi {
@@ -115,6 +116,11 @@ export class YandexGamesPlatformService implements IPlatformService {
   private ysdk: YandexSdkInstance | null = null;
   private player: YandexPlayerApi | null = null;
   private readonly fallback = new LocalPlatformService();
+  private adStateHandler: ((adOpen: boolean) => void) | null = null;
+
+  setAdStateHandler(handler: (adOpen: boolean) => void): void {
+    this.adStateHandler = handler;
+  }
 
   async init(): Promise<void> {
     if (typeof window === 'undefined' || !window.YaGames) return;
@@ -172,11 +178,18 @@ export class YandexGamesPlatformService implements IPlatformService {
 
   async showFullscreenAd(): Promise<AdResult> {
     if (!this.ysdk?.adv) return { shown: false };
+    this.adStateHandler?.(true);
     return new Promise((resolve) => {
       this.ysdk!.adv!.showFullscreenAdv({
         callbacks: {
-          onClose: () => resolve({ shown: true }),
-          onError: () => resolve({ shown: false })
+          onClose: () => {
+            this.adStateHandler?.(false);
+            resolve({ shown: true });
+          },
+          onError: () => {
+            this.adStateHandler?.(false);
+            resolve({ shown: false });
+          }
         }
       });
     });
@@ -184,6 +197,7 @@ export class YandexGamesPlatformService implements IPlatformService {
 
   async showRewardedAd(): Promise<AdResult> {
     if (!this.ysdk?.adv) return { shown: false, rewarded: false };
+    this.adStateHandler?.(true);
     return new Promise((resolve) => {
       let rewarded = false;
       this.ysdk!.adv!.showRewardedVideo({
@@ -191,8 +205,14 @@ export class YandexGamesPlatformService implements IPlatformService {
           onRewarded: () => {
             rewarded = true;
           },
-          onClose: () => resolve({ shown: true, rewarded }),
-          onError: () => resolve({ shown: false, rewarded: false })
+          onClose: () => {
+            this.adStateHandler?.(false);
+            resolve({ shown: true, rewarded });
+          },
+          onError: () => {
+            this.adStateHandler?.(false);
+            resolve({ shown: false, rewarded: false });
+          }
         }
       });
     });

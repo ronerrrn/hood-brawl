@@ -8,6 +8,8 @@ import { TextureFactory } from './TextureFactory';
 export interface ToonMaterialOptions {
   color: THREE.ColorRepresentation;
   map?: THREE.Texture | null;
+  uvRepeat?: [number, number];
+  uvOffset?: [number, number];
   shadowTint?: THREE.ColorRepresentation;
   keyColor?: THREE.ColorRepresentation;
   keyDir?: THREE.Vector3;
@@ -26,6 +28,7 @@ export interface ToonMaterialOptions {
   hitFlash?: number;
   opacity?: number;
   transparent?: boolean;
+  depthWrite?: boolean;
   side?: THREE.Side;
 }
 
@@ -47,6 +50,8 @@ export interface ToonUniformSet {
   uBaseColor: THREE.IUniform<THREE.Color>;
   uMap: THREE.IUniform<THREE.Texture>;
   uUseMap: THREE.IUniform<number>;
+  uUvRepeat: THREE.IUniform<THREE.Vector2>;
+  uUvOffset: THREE.IUniform<THREE.Vector2>;
   uKeyDir: THREE.IUniform<THREE.Vector3>;
   uKeyColor: THREE.IUniform<THREE.Color>;
   uShadowTint: THREE.IUniform<THREE.Color>;
@@ -96,10 +101,23 @@ export function createToonMaterial(options: ToonMaterialOptions): THREE.ShaderMa
   const emissiveColor = new THREE.Color(options.emissiveColor ?? 0x000000);
   const keyDir = (options.keyDir ? options.keyDir.clone() : new THREE.Vector3(0.45, 0.85, 0.5)).normalize();
 
+  const uvRep = options.uvRepeat
+    ? new THREE.Vector2(options.uvRepeat[0], options.uvRepeat[1])
+    : options.map
+      ? new THREE.Vector2(options.map.repeat.x || 1, options.map.repeat.y || 1)
+      : new THREE.Vector2(1, 1);
+  const uvOff = options.uvOffset
+    ? new THREE.Vector2(options.uvOffset[0], options.uvOffset[1])
+    : options.map
+      ? new THREE.Vector2(options.map.offset.x || 0, options.map.offset.y || 0)
+      : new THREE.Vector2(0, 0);
+
   const customUniforms: ToonUniformSet = {
     uBaseColor: { value: baseColor },
     uMap: { value: options.map ?? getFallbackWhiteTexture() },
     uUseMap: { value: options.map ? 1.0 : 0.0 },
+    uUvRepeat: { value: uvRep },
+    uUvOffset: { value: uvOff },
     uKeyDir: { value: keyDir },
     uKeyColor: { value: keyColor },
     uShadowTint: { value: shadowTint },
@@ -129,6 +147,8 @@ export function createToonMaterial(options: ToonMaterialOptions): THREE.ShaderMa
   mergedUniforms.uBaseColor = customUniforms.uBaseColor;
   mergedUniforms.uMap = customUniforms.uMap;
   mergedUniforms.uUseMap = customUniforms.uUseMap;
+  mergedUniforms.uUvRepeat = customUniforms.uUvRepeat;
+  mergedUniforms.uUvOffset = customUniforms.uUvOffset;
   mergedUniforms.uKeyDir = customUniforms.uKeyDir;
   mergedUniforms.uKeyColor = customUniforms.uKeyColor;
   mergedUniforms.uShadowTint = customUniforms.uShadowTint;
@@ -154,6 +174,7 @@ export function createToonMaterial(options: ToonMaterialOptions): THREE.ShaderMa
     lights: true,
     fog: true,
     transparent: options.transparent ?? (options.opacity !== undefined && options.opacity < 1.0),
+    depthWrite: options.depthWrite ?? true,
     side: options.side ?? THREE.FrontSide
   });
 

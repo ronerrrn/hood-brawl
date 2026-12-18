@@ -1,4 +1,5 @@
 import type { BrawlerId, GameModeId } from '../data';
+import type { MatchEndPayload } from '../combat/CombatTypes';
 import type { QualityPreset, QualityProfile } from './QualityManager';
 
 export type SceneMode = 'lobby' | 'battle';
@@ -10,12 +11,15 @@ export interface GameEventMap extends Record<string, unknown> {
   'skin:select': { brawlerId: BrawlerId; skinId: string };
   'mode:select': { modeId: GameModeId };
   'player:stateChanged': void;
-  'input:fire': { angle: number; worldX: number; worldZ: number };
+  'input:fire': { angle: number; worldX: number; worldZ: number; aimMag?: number; isTouch?: boolean };
   'input:quickFire': void;
   'input:super': void;
   'input:pause': void;
   'match:start': { modeId: GameModeId; brawlerId: BrawlerId; skinId: string };
-  'match:end': { isVictory: boolean; rank: number };
+  'match:end': MatchEndPayload;
+  'battle:killFeed': { killer: string; victim: string };
+  'battle:damageVignette': { isPoison: boolean };
+  'battle:alert': { text: string; durationMs?: number };
   'toast:show': { message: string; icon?: string };
 }
 

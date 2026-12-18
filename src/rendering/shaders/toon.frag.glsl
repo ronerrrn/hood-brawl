@@ -34,6 +34,9 @@ varying vec3 vWorldNormal;
 varying vec3 vWorldPosition;
 varying vec3 vViewDir;
 varying vec2 vUv;
+#ifdef USE_INSTANCING_COLOR
+varying vec3 vInstanceColor;
+#endif
 
 void main() {
   vec3 N = normalize(vWorldNormal);
@@ -42,6 +45,9 @@ void main() {
 
   vec4 texel = texture2D(uMap, vUv);
   vec3 albedo = mix(uBaseColor, uBaseColor * texel.rgb, uUseMap);
+  #ifdef USE_INSTANCING_COLOR
+    albedo *= vInstanceColor;
+  #endif
 
   float shadowFactor = 1.0;
   #if defined(USE_SHADOWMAP) && NUM_DIR_LIGHT_SHADOWS > 0

@@ -8,11 +8,11 @@
 | `src/data/` | Строго типизированные конфигурации: `brawlers.ts` (10 бойцов, пассивки, скины, скейлинг уровней), `arenas.ts` (`ARENA_LAYOUTS` и режимы), `progression.ts` (квесты, Блатной пасс, Путь славы, магазин). |
 | `src/rendering/` | Новое графическое ядро в стиле Brawl Stars / Fortnite: `ToonMaterials.ts`, `LightingRig.ts`, `PostFX.ts`, `TextureFactory.ts`, `shaders/*.glsl`. |
 | `src/characters/` | Процедурные стилизованные 3D-гуманоиды всех 10 бойцов в 3 скинах (`StylizedMeshUtil.ts` с averaged smooth normals и кешем геометрий, `HumanoidRig.ts`, `BrawlerVisualBuilder.ts`, `brawlerDesigns.ts`, `BrawlerAnimator.ts`) + подиум лобби (`BrawlerModel.ts`). |
-| `src/arenas/` | `ArenaBuilder.ts` — сборка 3D-арен (`showdown`, `gemgrab`, `blitz`) из `ARENA_LAYOUTS` и разрешение коллизий круг-стена. |
-| `src/combat/` | Типы и интерфейсы боевой системы (`CombatTypes.ts`) под перенос снарядов, ульт, пассивок и статус-эффектов на Этапе 2. |
-| `src/ai/` | Интерфейсы и каркас ИИ ботов (`BotController.ts`) под перенос тактического поведения на Этапе 2/3. |
-| `src/vfx/` | `VfxManager.ts` — пул HDR-emissive частиц и ударных волн на `ObjectPool`, автоматически подсвечиваемых Selective Bloom. |
-| `src/audio/` | `AudioManager.ts` — Web Audio API синтезатор с отдельными шинами SFX/Music и компрессором. |
+| `src/arenas/` | `ArenaBuilder.ts` — 3 яркие 3D-арены (`showdown` Golden Hour, `gemgrab` фиолетово-аметистовые сумерки, `blitz` яркий синий час) из `ARENA_LAYOUTS`, `InstancedMesh` для повторяющихся пропов, покачивающиеся полупрозрачные кусты, GLSL-шейдер ядовитого шторма и пространственные коллизии/рейкаст. |
+| `src/combat/` | Полная 3D-боевая система: `CombatWorld.ts`, `Fighter.ts` (11 уровней, пассивки с 7 ур., регенерация 2.6с, кусты, звёзды), `ProjectileSystem.ts` (строго через `ObjectPool`), `ArenaEntities.ts` (ящики, звёзды, кристаллы, трамплины, буст/хил-пады, капканы, зоны Феди), `AimIndicator.ts` (ground-индикаторы прицела и ульты). |
+| `src/ai/` | Тактический `BotController.ts` — дистанция по роли, уклонение от ракет/покрышек/капканов, выход из яда, кусты, трамплины, сбор хабара и умное применение ульты. |
+| `src/vfx/` | `VfxManager.ts` — полностью пулируемые (`ObjectPool`) мультяшные VFX: вспышки выстрелов, дымовые пуфы, искры, shockwave-кольца, конфетти-взрывы, дуговые молнии Аркадия, сейсмические трещины Зураба, пузырьки зелёнки Феди, декали и вылетающие цифры урона/критов. |
+| `src/audio/` | `AudioManager.ts` — процедурный Web Audio API синтезатор (все 10 типов оружия, попадания/криты/киллы/трамплины/ульты, многодорожечный саундтрек с интенсивностью, пауза/мьют для рекламы Я.Игр и сворачивания вкладки). |
 | `src/platform/` | `PlatformService.ts` — интерфейс `IPlatformService`, локальный `LocalPlatformService` и адаптер `YandexGamesPlatformService`. |
 | `src/ui/` | `PlayerState.ts` (сохранения `brawl_bros_save_v3`), `LobbyScene.ts`, `BattleScene.ts`, `UIManager.ts`. |
 | `src/styles/` | `main.css` — оффлайн стили интерфейса с прозрачным окном под единый WebGL canvas. |

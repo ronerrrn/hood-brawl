@@ -346,8 +346,10 @@ export class InputManager {
       options?: AddEventListenerOptions | boolean
     ) => void
   ): void {
+    const moveZone = document.getElementById('moveJoystickContainer');
     const moveBase = document.getElementById('moveJoystickBase');
     const moveThumb = document.getElementById('moveJoystickThumb');
+    const attackZone = document.getElementById('attackJoystickContainer');
     const attackBase = document.getElementById('attackJoystickBase');
     const attackThumb = document.getElementById('attackJoystickThumb');
 
@@ -379,7 +381,7 @@ export class InputManager {
       };
 
       addListener(
-        moveBase,
+        moveZone ?? moveBase,
         'touchstart',
         (ev: Event) => {
           const e = ev as TouchEvent;
@@ -389,8 +391,8 @@ export class InputManager {
             const touch = e.changedTouches[i];
             if (this.moveTouchId === null) {
               this.moveTouchId = touch.identifier;
-              const rect = moveBase.getBoundingClientRect();
-              this.moveCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
+              // Floating center at thumb touch point for responsive mobile movement
+              this.moveCenter = { x: touch.clientX, y: touch.clientY };
               handleMoveTouch(touch.clientX, touch.clientY);
             }
           }
@@ -458,7 +460,7 @@ export class InputManager {
       };
 
       addListener(
-        attackBase,
+        attackZone ?? attackBase,
         'touchstart',
         (ev: Event) => {
           const e = ev as TouchEvent;
@@ -473,11 +475,7 @@ export class InputManager {
               this.didDragAim = false;
               this.aimCanceled = false;
               attackThumb.textContent = '💥';
-              const rect = attackBase.getBoundingClientRect();
-              this.attackCenter = { x: rect.left + rect.width / 2, y: rect.top + rect.height / 2 };
-              if (Math.hypot(touch.clientX - this.attackCenter.x, touch.clientY - this.attackCenter.y) > 18) {
-                handleAttackTouch(touch.clientX, touch.clientY);
-              }
+              this.attackCenter = { x: touch.clientX, y: touch.clientY };
             }
           }
         },
@@ -529,7 +527,9 @@ export class InputManager {
                 this.events.emit('input:fire', {
                   angle,
                   worldX: this.playerWorldPos.x + this.state.aimX,
-                  worldZ: this.playerWorldPos.z + this.state.aimZ
+                  worldZ: this.playerWorldPos.z + this.state.aimZ,
+                  aimMag: this.state.aimMag,
+                  isTouch: true
                 });
               }
             }

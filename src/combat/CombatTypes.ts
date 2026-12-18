@@ -1,4 +1,49 @@
-import type { BrawlerConfig, BrawlerId } from '../data';
+import type { BrawlerConfig, BrawlerId, GameModeId } from '../data';
+
+export type ProjectileVisualKind =
+  | 'default'
+  | 'pellet'
+  | 'rocket'
+  | 'coin'
+  | 'razor'
+  | 'tire'
+  | 'syringe'
+  | 'electric'
+  | 'steam';
+
+export interface MatchStats {
+  damageDealt: number;
+  boxesBroken: number;
+  starsCollected: number;
+  gemsCollected: number;
+  kills: number;
+  shotsFired: number;
+  shotsHit: number;
+  duration: number;
+}
+
+export interface ModeRuntimeState {
+  gemMineTimer: number;
+  blueGems: number;
+  redGems: number;
+  countdownTeam: number;
+  countdownTimer: number;
+  blitzTimer: number;
+  poisonRadius: number;
+  poisonMinRadius: number;
+  poisonShrinkSpeed: number;
+  showdownFinaleTriggered: boolean;
+}
+
+export interface JumpFlightState {
+  startX: number;
+  startZ: number;
+  targetX: number;
+  targetZ: number;
+  age: number;
+  duration: number;
+  peakHeight: number;
+}
 
 export interface StatusEffects {
   stunTimer: number;
@@ -33,26 +78,22 @@ export interface FighterRuntimeState {
   statuses: StatusEffects;
 }
 
-export interface ProjectileConfig {
-  ownerId: string;
-  angle: number;
-  damage: number;
-  speed: number;
-  range: number;
-  radius: number;
-  color: number;
-  bouncesLeft?: number;
-  blastRadius?: number;
+export interface MatchEndPayload {
+  mode: GameModeId;
+  isVictory: boolean;
+  rank: number;
+  kills: number;
+  cubesOrGems: number;
+  quote: string;
+  stats: MatchStats;
 }
 
-export interface DamagePayload {
-  amount: number;
-  attackerId: string | null;
-  targetId: string;
-  isCritical?: boolean;
-}
-
-export interface ICombatSystem {
-  update(dt: number): void;
-  clear(): void;
+export interface CombatCallbacks {
+  onKillFeed: (killer: string, victim: string) => void;
+  onDamageVignette: (isPoison: boolean) => void;
+  onMatchAlert: (text: string, durationMs?: number) => void;
+  onScreenShake: (amount: number, worldX?: number, worldZ?: number, maxDist?: number) => void;
+  onHitStop: (durationSec: number) => void;
+  onFlashLight: (x: number, y: number, z: number, colorHex: number, intensity?: number, distance?: number, duration?: number) => void;
+  onMatchEnd: (payload: MatchEndPayload) => void;
 }

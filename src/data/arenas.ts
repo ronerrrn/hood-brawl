@@ -58,7 +58,7 @@ export interface GameModeConfig {
   readonly sub: string;
 }
 
-export const ARENA_HALF_SIZE = 66;
+export const ARENA_HALF_SIZE = 92;
 
 export const BOT_NAMES: readonly string[] = [
   'Лёха Кастет',
@@ -102,7 +102,7 @@ export const GAME_MODES: Record<GameModeId, GameModeConfig> = {
 export const ARENA_LAYOUTS: Record<GameModeId, ArenaLayout> = {
   showdown: {
     theme: 'courtyard',
-    bgColor: 0x0b1120,
+    bgColor: 0x2a1f3d,
     wallVariant: 'red',
     garageVariant: 'teal',
     walls: [
@@ -147,7 +147,7 @@ export const ARENA_LAYOUTS: Record<GameModeId, ArenaLayout> = {
 
   gemgrab: {
     theme: 'mine',
-    bgColor: 0x0e0a24,
+    bgColor: 0x1b123a,
     wallVariant: 'violet',
     garageVariant: 'slate',
     walls: [
@@ -186,7 +186,7 @@ export const ARENA_LAYOUTS: Record<GameModeId, ArenaLayout> = {
 
   blitz: {
     theme: 'auto',
-    bgColor: 0x090f1a,
+    bgColor: 0x162a52,
     wallVariant: 'slate',
     garageVariant: 'teal',
     walls: [

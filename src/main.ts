@@ -20,6 +20,7 @@ async function bootstrap(): Promise<void> {
   const quality = new QualityManager();
   const input = new InputManager(events);
   const audio = new AudioManager();
+  platform.setAdStateHandler?.((adOpen) => audio.setAdMuted(adOpen));
 
   const engine = new Engine({ container, events, quality, input });
   const lobbyScene = new LobbyScene();

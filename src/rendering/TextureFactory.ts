@@ -24,17 +24,17 @@ export class TextureFactory {
 
       const palette =
         theme === 'mine'
-          ? { seam: '#0f0a1e', r: 44, g: 38, b: 82, highlight: 'rgba(192, 132, 252, 0.22)', accent: 'rgba(139, 92, 246, 0.16)' }
+          ? { seam: '#1e1142', r: 74, g: 54, b: 122, highlight: 'rgba(216, 180, 254, 0.34)', accent: 'rgba(232, 121, 249, 0.42)' }
           : theme === 'auto'
-            ? { seam: '#090e17', r: 36, g: 44, b: 60, highlight: 'rgba(56, 189, 248, 0.18)', accent: 'rgba(250, 204, 21, 0.18)' }
-            : { seam: '#101622', r: 48, g: 58, b: 76, highlight: 'rgba(226, 232, 240, 0.18)', accent: 'rgba(34, 197, 94, 0.14)' };
+            ? { seam: '#152544', r: 58, g: 76, b: 108, highlight: 'rgba(125, 211, 252, 0.28)', accent: 'rgba(250, 204, 21, 0.36)' }
+            : { seam: '#3b2b28', r: 122, g: 100, b: 86, highlight: 'rgba(255, 232, 198, 0.34)', accent: 'rgba(251, 146, 60, 0.24)' };
 
       ctx.fillStyle = palette.seam;
       ctx.fillRect(0, 0, 1024, 1024);
 
       const tileW = 128;
       const tileH = 64;
-      const gap = 3;
+      const gap = 4;
 
       for (let y = 0; y < 1024; y += tileH) {
         const rowIndex = Math.floor(y / tileH);
@@ -45,10 +45,10 @@ export class TextureFactory {
           if (stoneX + tileW < 0 || stoneX > 1024) continue;
 
           const seed = Math.sin(rowIndex * 12.9898 + (stoneX / tileW) * 78.233);
-          const variation = Math.floor(seed * 13);
+          const variation = Math.floor(seed * 16);
           const r = Math.min(255, Math.max(0, palette.r + variation));
-          const g = Math.min(255, Math.max(0, palette.g + variation));
-          const b = Math.min(255, Math.max(0, palette.b + variation));
+          const g = Math.min(255, Math.max(0, palette.g + Math.floor(variation * 0.85)));
+          const b = Math.min(255, Math.max(0, palette.b + Math.floor(variation * 0.7)));
 
           const drawX = Math.max(0, stoneX + gap);
           const drawY = Math.max(0, y + gap);
@@ -58,51 +58,98 @@ export class TextureFactory {
 
           ctx.fillStyle = `rgb(${r}, ${g}, ${b})`;
           ctx.beginPath();
-          if (ctx.roundRect) ctx.roundRect(drawX, drawY, drawW, drawH, 4);
+          if (ctx.roundRect) ctx.roundRect(drawX, drawY, drawW, drawH, 7);
           else ctx.rect(drawX, drawY, drawW, drawH);
           ctx.fill();
 
           ctx.strokeStyle = palette.highlight;
-          ctx.lineWidth = 1.8;
+          ctx.lineWidth = 2.2;
           ctx.beginPath();
-          ctx.moveTo(drawX + 3, drawY + drawH - 3);
-          ctx.lineTo(drawX + 3, drawY + 3);
-          ctx.lineTo(drawX + drawW - 3, drawY + 3);
+          ctx.moveTo(drawX + 4, drawY + drawH - 4);
+          ctx.lineTo(drawX + 4, drawY + 4);
+          ctx.lineTo(drawX + drawW - 4, drawY + 4);
           ctx.stroke();
 
-          ctx.strokeStyle = 'rgba(4, 7, 15, 0.58)';
-          ctx.lineWidth = 1.8;
+          ctx.strokeStyle = 'rgba(10, 12, 26, 0.42)';
+          ctx.lineWidth = 2.0;
           ctx.beginPath();
-          ctx.moveTo(drawX + drawW - 3, drawY + 3);
-          ctx.lineTo(drawX + drawW - 3, drawY + drawH - 3);
-          ctx.lineTo(drawX + 3, drawY + drawH - 3);
+          ctx.moveTo(drawX + drawW - 4, drawY + 4);
+          ctx.lineTo(drawX + drawW - 4, drawY + drawH - 4);
+          ctx.lineTo(drawX + 4, drawY + drawH - 4);
           ctx.stroke();
 
-          for (let d = 0; d < 6; d++) {
-            const ds = Math.abs(Math.sin((rowIndex + 1) * 19.3 + stoneX * 0.13 + d * 7.7));
-            const dx = drawX + 8 + ds * (drawW - 18);
-            const dy = drawY + 8 + (((ds * 17) % 1) * (drawH - 16));
-            ctx.fillStyle = d % 2 === 0 ? 'rgba(255,255,255,0.06)' : 'rgba(0,0,0,0.22)';
-            ctx.fillRect(dx, dy, 4 + (d % 3), 2 + (d % 2));
-          }
-
-          if (seed > 0.65) {
+          if (seed > 0.62) {
             ctx.fillStyle = palette.accent;
-            ctx.fillRect(drawX + 4, drawY + drawH - 5, 16, 3);
+            ctx.fillRect(drawX + 8, drawY + drawH - 7, 22, 4);
           }
         }
       }
 
-      if (theme === 'auto') {
-        ctx.fillStyle = 'rgba(250, 204, 21, 0.22)';
-        ctx.fillRect(0, 504, 180, 14);
-        ctx.fillRect(512, 504, 180, 14);
+      if (theme === 'courtyard') {
+        // Stylized warm yard lane markings
+        ctx.fillStyle = 'rgba(254, 240, 138, 0.28)';
+        ctx.fillRect(0, 502, 220, 16);
+        ctx.fillRect(512, 502, 220, 16);
+      } else if (theme === 'mine') {
+        // Glowing amethyst crystal veins in floor mortar
+        ctx.strokeStyle = 'rgba(232, 121, 249, 0.35)';
+        ctx.lineWidth = 4;
+        ctx.beginPath();
+        ctx.moveTo(80, 120);
+        ctx.lineTo(290, 260);
+        ctx.lineTo(420, 210);
+        ctx.moveTo(640, 620);
+        ctx.lineTo(820, 740);
+        ctx.lineTo(940, 690);
+        ctx.stroke();
+      } else if (theme === 'auto') {
+        // Crisp auto-service yellow hazard lane & bay lines
+        ctx.fillStyle = 'rgba(250, 204, 21, 0.42)';
+        ctx.fillRect(0, 498, 220, 18);
+        ctx.fillRect(512, 498, 220, 18);
+        ctx.fillStyle = 'rgba(56, 189, 248, 0.28)';
+        ctx.fillRect(250, 0, 12, 1024);
       }
 
       const tex = new THREE.CanvasTexture(canvas);
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
       tex.repeat.set(12, 12);
+      tex.colorSpace = THREE.SRGBColorSpace;
+      return tex;
+    });
+  }
+
+  static createHazardRingTexture(): THREE.CanvasTexture {
+    return this.getCached('hazard_ring', () => {
+      const canvas = document.createElement('canvas');
+      canvas.width = 1024;
+      canvas.height = 64;
+      const ctx = canvas.getContext('2d')!;
+
+      ctx.fillStyle = '#c026d3';
+      ctx.fillRect(0, 0, 1024, 64);
+
+      ctx.fillStyle = '#4ade80';
+      const stripeWidth = 34;
+      for (let x = -64; x < 1024 + 64; x += stripeWidth * 2) {
+        ctx.beginPath();
+        ctx.moveTo(x, 0);
+        ctx.lineTo(x + stripeWidth, 0);
+        ctx.lineTo(x + stripeWidth - 40, 64);
+        ctx.lineTo(x - 40, 64);
+        ctx.closePath();
+        ctx.fill();
+      }
+
+      ctx.fillStyle = '#fef08a';
+      ctx.fillRect(0, 0, 1024, 7);
+      ctx.fillRect(0, 57, 1024, 7);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.ClampToEdgeWrapping;
+      tex.repeat.set(10, 1);
       tex.colorSpace = THREE.SRGBColorSpace;
       return tex;
     });
@@ -122,10 +169,10 @@ export class TextureFactory {
 
       const rowH = 32;
       const brickW = 64;
-      let baseColor = { r: 174, g: 68, b: 36 };
-      if (variant === 'teal') baseColor = { r: 16, g: 122, b: 114 };
-      else if (variant === 'slate') baseColor = { r: 62, g: 76, b: 98 };
-      else if (variant === 'violet') baseColor = { r: 104, g: 44, b: 186 };
+      let baseColor = { r: 210, g: 92, b: 56 }; // Vibrant terracotta brick
+      if (variant === 'teal') baseColor = { r: 24, g: 168, b: 158 }; // Bright turquoise garage
+      else if (variant === 'slate') baseColor = { r: 84, g: 106, b: 142 }; // Crisp blue-hour concrete/brick
+      else if (variant === 'violet') baseColor = { r: 132, g: 68, b: 214 }; // Rich amethyst stone
 
       for (let row = 0; row < 16; row++) {
         const y = row * rowH;
@@ -199,25 +246,28 @@ export class TextureFactory {
       canvas.height = 512;
       const ctx = canvas.getContext('2d')!;
 
-      ctx.fillStyle = '#1e293b';
+      ctx.fillStyle = '#0e7490';
       ctx.fillRect(0, 0, 512, 512);
 
-      for (let y = 0; y < 450; y += 18) {
-        ctx.fillStyle = '#3b4a62';
-        ctx.fillRect(0, y, 512, 9);
-        ctx.fillStyle = '#151f2e';
-        ctx.fillRect(0, y + 9, 512, 9);
+      for (let y = 0; y < 442; y += 20) {
+        ctx.fillStyle = '#22d3ee';
+        ctx.fillRect(0, y, 512, 4);
+        ctx.fillStyle = '#14b8a6';
+        ctx.fillRect(0, y + 4, 512, 9);
+        ctx.fillStyle = '#0f5c6e';
+        ctx.fillRect(0, y + 13, 512, 7);
       }
 
-      ctx.fillStyle = '#eab308';
-      ctx.fillRect(0, 450, 512, 62);
-      ctx.fillStyle = '#0b1120';
-      for (let x = -50; x < 512 + 50; x += 36) {
+      // Bright orange-yellow safety stripe at bottom
+      ctx.fillStyle = '#fb923c';
+      ctx.fillRect(0, 442, 512, 70);
+      ctx.fillStyle = '#111827';
+      for (let x = -50; x < 512 + 50; x += 40) {
         ctx.beginPath();
-        ctx.moveTo(x, 450);
-        ctx.lineTo(x + 18, 450);
-        ctx.lineTo(x + 18 - 25, 512);
-        ctx.lineTo(x - 25, 512);
+        ctx.moveTo(x, 442);
+        ctx.lineTo(x + 20, 442);
+        ctx.lineTo(x + 20 - 26, 512);
+        ctx.lineTo(x - 26, 512);
         ctx.closePath();
         ctx.fill();
       }
