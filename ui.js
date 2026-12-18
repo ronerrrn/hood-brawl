@@ -1100,7 +1100,7 @@ class UIManager {
   }
 
   syncSettingsUI() {
-    const qLabels = { low: '⚡ НИЗКОЕ', medium: '⚖️ СРЕДНЕЕ', high: '✨ ВЫСОКОЕ' };
+    const qLabels = { low: '⚡ НИЗКАЯ', high: '✨ ВЫСОКАЯ' };
     const q = window.game ? window.game.settings.quality : 'high';
     const qBtn = document.getElementById('qualityToggleBtn');
     const pqBtn = document.getElementById('pauseQualityBtn');
@@ -1303,8 +1303,7 @@ class UIManager {
 
     const cycleQuality = () => {
       if (!window.game) return;
-      const order = ['low', 'medium', 'high'];
-      const next = order[(order.indexOf(window.game.settings.quality) + 1) % order.length];
+      const next = window.game.settings.quality === 'low' ? 'high' : 'low';
       window.game.setQuality(next);
       if (window.sound) window.sound.playClick();
       this.syncSettingsUI();
